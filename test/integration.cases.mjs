@@ -1,0 +1,130 @@
+import { register } from 'node:module';
+import assert from 'node:assert/strict';
+import test from 'node:test';
+register('./mock-loader.mjs',import.meta.url);
+const {sent,reset}=await import('./mock-sdk.mjs');
+const {default:message}=await import('../tgcloud/handlers/message.js');
+const {default:callback}=await import('../tgcloud/handlers/callback_query.js');
+const {default:app}=await import('../tgcloud/endpoints/tasks.js');
+const {default:tick}=await import('../tgcloud/tasks/tick.js');
+const {parseLocal}=await import('../tgcloud/lib/core.js');
+const owner=314159, ctx={initData:{user:{id:owner}}}, chat={id:owner,type:'private'};
+const click=(data)=>callback({id:'cb',from:{id:owner},message:{chat,message_id:7},data});
+test('bot drafts require confirmation, repeat callback does not duplicate, app edits and completes, nonowner denied',async()=>{
+ reset();
+ await message({chat,from:{id:owner},message_id:7,text:'Маркетные, важно, обновить прайс'});
+ assert.equal((await app({action:'list'},ctx)).items.length,0);
+ assert.match(sent[0].text,/Паникёры/);
+ await click('confirm:7');await click('confirm:7');
+ let d=await app({action:'list'},ctx);
+ assert.equal(d.items.length,1);
+ let item=d.items[0];
+ d=await app({action:'edit',id:item.id,occ:item.occ,rev:item.rev,task:{title:item.title,category:'market',priority:'red',repeat:'none',due:'2026-12-10T12:00'}},ctx);
+ assert.equal(d.items[0].priority,'red');
+ await click('done:'+d.items[0].id+':'+item.occ); // stale button
+ assert.equal((await app({action:'list'},ctx)).items[0].done,false);
+ await click('done:'+d.items[0].id+':'+d.items[0].occ);
+ assert.equal((await app({action:'list'},ctx)).items[0].done,true);
+ await assert.rejects(app({action:'list'},{initData:{user:{id:1}}}),/Доступ/);
+});
+test('scheduler sends morning once, suppresses night alerts, weekly occurrence and evening button work',async()=>{
+ reset();const old=Date.now;
+ try{
+  Date.now=()=>parseLocal('2026-12-08T12:00');
+  let d=await app({action:'create',nonce:'example-request-01',task:{title:'Контрольный дедлайн',category:'shots',priority:'red',repeat:'weekly',due:'2026-12-09T01:15'}},ctx);
+  const t=d.items[0];
+  Date.now=()=>parseLocal('2026-12-09T01:15');await tick({});assert.equal(sent.length,0);
+  Date.now=()=>parseLocal('2026-12-09T09:00');await tick({daily:'morning'});await tick({});
+  assert.equal(sent.length,1);assert.match(sent[0].text,/Просрочено/);assert.match(sent[0].text,/На сегодня/);
+  Date.now=()=>parseLocal('2026-12-09T09:15');await tick({});await tick({});
+  assert.equal(sent.length,2);assert.match(sent[1].text,/КОСМОДЕМЬЯНЕЦ/);
+  await click('done:'+t.id+':'+t.occ);
+  Date.now=()=>parseLocal('2026-12-09T10:15');await tick({});
+  assert.equal(sent.length,2);
+  assert.equal((await app({action:'list'},ctx)).items[0].due,parseLocal('2026-12-16T01:15'));
+  Date.now=()=>parseLocal('2026-12-09T21:30');await tick({daily:'evening'});await tick({});
+  assert.equal(sent.length,3);assert.equal(sent[2].reply_markup.inline_keyboard[0][0].url,'https://t.me/fake_secretary_bot/tasks?startapp=plan');
+ }finally{Date.now=old;}
+});
+test('late completions from app and bot are retained, recurring snapshots are isolated, only completed tasks can be removed',async()=>{
+ reset();
+ const old=Date.now;
+ try{
+  Date.now=()=>parseLocal('2026-12-08T12:00');
+  const create=(nonce,title,category,due,repeat='none')=>app({action:'create',nonce,task:{title,category,priority:'green',repeat,due}},ctx);
+  const a=(await create('archive-test-01','Подготовить бар','shots','2026-12-08T14:00','weekly')).items[0];
+  const b=(await create('archive-test-02','Подготовить макет','design','2026-12-08T14:00')).items[1];
+  Date.now=()=>parseLocal('2026-12-08T15:00');
+  await click('done:'+a.id+':'+a.occ);
+  await click('done:'+a.id+':'+a.occ); // stale Telegram button must not produce another snapshot
+  let d=await app({action:'done',id:b.id,occ:b.occ},ctx);
+  const archived=d.items.filter(x=>x.done);
+  assert.deepEqual(archived.map(t=>t.category).sort(),['design','shots']);
+  assert.ok(archived.every(t=>t.completed>t.due));
+  assert.equal(d.items.find(t=>t.id===a.id).due,parseLocal('2026-12-15T14:00'));
+  await assert.rejects(app({action:'deleteCompleted',id:a.id},ctx),/только завершённую/);
+  await assert.rejects(app({action:'deleteCompleted',id:b.id},{initData:{user:{id:99}}}),/Доступ/);
+  Date.now=()=>parseLocal('2027-04-20T14:00');
+  await message({chat,from:{id:owner},message_id:112,text:'Проверить план'});
+  await click('confirm:112');
+  d=await app({action:'list'},ctx);
+  assert.equal(d.items.filter(t=>t.done).length,2); // no 90-day expiration
+  d=await app({action:'deleteCompleted',id:archived.find(t=>t.category==='shots').id},ctx);
+  assert.equal(d.items.filter(t=>t.done).length,1);
+  assert.ok(d.items.some(t=>t.id===a.id&&!t.done));
+ }finally{Date.now=old;}
+});
+test('private scheduled reminders escalate by priority and rotate after the deadline',async()=>{
+ reset();
+ const {reminderLine,reminderVoiceCount}=await import('../tgcloud/lib/reminder-voice.js');
+ const old=Date.now;
+ const priorities=['green','yellow','red'];
+ const leadValues=[10080,4320,2880,1440,360,60,15];
+ const lines=new Set();
+ for(const priority of priorities)for(let id=1;id<=100;id++){
+  const t={priority,id:String(id),occ:1};
+  const normal=leadValues.map(lead=>reminderLine(t,{lead}));
+  const overdue=Array.from({length:14},(_,lateHour)=>reminderLine(t,{late:true,lateHour}));
+  assert.equal(new Set(normal).size,7);
+  assert.equal(new Set(overdue).size,14);
+  [...normal,...overdue].forEach(x=>lines.add(x));
+ }
+ assert.equal(reminderVoiceCount,50);
+ assert.equal(lines.size,50);
+ for(const line of lines)assert.doesNotMatch(line,/формул|пит.лейн|финиш|последний круг|красный флаг|на орбиту/iu);
+ assert.ok([...lines].some(l=>l.includes('хуйло, решил нас всех тут подставить')));
+ try{
+  Date.now=()=>parseLocal('2026-12-01T10:00');
+  const due=parseLocal('2026-12-09T17:00');
+  for(const [i,priority] of priorities.entries())await app({action:'create',nonce:'tone-request-'+String(i),task:{title:'Тест тона '+priority,category:'personal',priority,repeat:'none',due:'2026-12-09T17:00'}},ctx);
+  const items=(await app({action:'list'},ctx)).items;
+  const lastLine=m=>m.text.split('\n').at(-1);
+  for(const lead of [10080,360,60,15]){
+   const before=sent.length;
+   Date.now=()=>due-lead*60000;
+   await tick({});
+   const out=sent.slice(before);
+   assert.equal(out.length,3);
+   for(const t of items){
+    const m=out.find(m=>m.text.includes(t.title));
+    assert.equal(lastLine(m),reminderLine(t,{lead}));
+    assert.equal(m.reply_markup.inline_keyboard[0][0].callback_data,'done:'+t.id+':1');
+    assert.equal(m.chat_id,owner);
+   }
+  }
+  Date.now=()=>due;
+  await tick({});
+  const prior=new Map(items.map(t=>[t.id,lastLine(sent.slice(-3).find(m=>m.text.includes(t.title)))]));
+  await click('done:'+items[0].id+':1');
+  Date.now=()=>due+3600000;
+  let before=sent.length;
+  await tick({});
+  assert.equal(sent.length-before,2);
+  assert.ok(sent.slice(before).every(m=>!m.text.includes(items[0].title)));
+  for(const t of items.slice(1)){
+   const m=sent.slice(before).find(m=>m.text.includes(t.title));
+   assert.match(m.text,/КОСМОДЕМЬЯНЕЦ/);
+   assert.notEqual(lastLine(m),prior.get(t.id));
+  }
+ }finally{Date.now=old;}
+});

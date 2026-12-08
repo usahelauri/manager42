@@ -1,37 +1,16 @@
 {
-  "$schema": "node_modules/wrangler/config-schema.json",
-  "name": "telegram-order-manager",
-  "main": "src/worker.mjs",
-  "compatibility_date": "2026-11-07",
-  "workers_dev": true,
-  "triggers": { "crons": ["*/5 * * * *"] },
-  "vars": {
-    "WEBHOOK_URL": "https://telegram-order-manager.kvitoshka2014.workers.dev/telegram",
-    "DEBOUNCE_SECONDS": "30",
-    "MAX_BATCH_SECONDS": "120",
-    "ACCEPT_TEXT": "Здравствуйте, принял.",
-    "WAIT_TEXT": "Пожалуйста, дайте немного времени на уточнение. Скоро вернусь с ответом.",
-    "MANAGER_WAIT_TEXT": "Принял, уточню и вернусь с ответом.",
-    "PRODUCT_WORDS": "пюре,сироп,манго,маракуйя,маракуйи,малина,клубника,персик,вишня,личи,гуава,ананас,облепиха,смородина",
-    "RETENTION_DAYS": "30"
+  "name": "oleg-pitlane-tasks",
+  "main": ".cf-build/runtime/worker.mjs",
+  "compatibility_date": "2026-12-01",
+  "build": { "command": "node cloudflare/build.mjs" },
+  "assets": {
+    "directory": ".cf-build/assets",
+    "binding": "ASSETS",
+    "run_worker_first": ["/api/*", "/telegram/*", "/health"]
   },
   "durable_objects": {
-    "bindings": [
-      {
-        "name": "MANAGER",
-        "class_name": "OrderManager"
-      }
-    ]
+    "bindings": [{ "name": "OLEG_STATE", "class_name": "OlegState" }]
   },
-  "migrations": [
-    {
-      "tag": "v1",
-      "new_sqlite_classes": [
-        "OrderManager"
-      ]
-    }
-  ],
-  "observability": {
-    "enabled": false
-  }
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["OlegState"] }],
+  "triggers": { "crons": ["* * * * *"] }
 }

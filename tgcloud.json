@@ -1,0 +1,1 @@
+{"static":{"source":"dist"},"schedules":{"task-clock":{"task":"tick","cron":"* * * * *"},"morning":{"task":"tick","cron":"0 6 * * *","input":{"daily":"morning"}},"evening":{"task":"tick","cron":"30 18 * * *","input":{"daily":"evening"}}}}
