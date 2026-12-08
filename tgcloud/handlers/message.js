@@ -1,5 +1,5 @@
 import { api } from 'sdk';
-import { OWNER, allowed } from '../lib/config.js';
+import { allowed } from '../lib/config.js';
 import { infer, userCategories } from '../lib/core.js';
 import { mutate } from '../lib/storage.js';
 import { kb, appButton, taskText } from '../lib/messages.js';
@@ -10,10 +10,6 @@ export default async function (msg) {
  const send=(text,reply_markup)=>api.sendMessage({chat_id:user,text,...(reply_markup?{reply_markup}:{})});
  if(typeof msg.text!=='string')return send('Отправьте задачу текстом. Можно надиктовать её с клавиатуры.');
  const text=msg.text.trim();
- if(text.toLowerCase()==='/setavatar'&&user===OWNER&&typeof api.setAvatar==='function'){
-   await api.setAvatar();
-   return send('Аватар профиля обновлён.');
- }
  if(/^\/(start|help|tasks)(?:\s|$)/u.test(text)){
   await mutate(user,d=>{d.enabled=true;});
   const b=appButton();
