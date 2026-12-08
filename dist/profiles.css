@@ -111,66 +111,6 @@
  }
 }
 
-/* The shapes are decoration; labels, focus, and hit targets remain standard controls. */
-:root:not([data-welcome]):is([data-theme="race"],[data-theme="wall"],[data-theme="mafia"]) main {padding-bottom:121px;}
-:root:is([data-theme="race"],[data-theme="wall"],[data-theme="mafia"]) #add {
- position:relative;display:block;margin:0 auto;width:min(100%,400px);
- height:clamp(60px,19vw,84px);padding:0 62px;background-color:transparent;
- border:0;border-radius:11px;box-shadow:none;background-position:center;
- background-repeat:no-repeat;background-size:100% 100%;color:#fff3dc;
- font-size:clamp(13px,3.8vw,16px);font-weight:820;letter-spacing:.015em;
-}
-:root:is([data-theme="race"],[data-theme="wall"],[data-theme="mafia"]) #add:hover {background-color:transparent;filter:brightness(1.13);}
-:root[data-theme="race"] #add {background-image:url("./assets/controls/race-action.svg");color:#fff5ee;}
-:root[data-theme="wall"] #add {background-image:url("./assets/controls/wall-action.svg");padding-right:105px;color:#ffe4a8;}
-:root[data-theme="mafia"] #add {background-image:url("./assets/controls/sicily-action.svg");padding-left:40px;padding-right:85px;transform:translateY(6px);padding-bottom:20px;}
-:root:is([data-theme="race"],[data-theme="wall"],[data-theme="mafia"]) .cats {
- grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;
-}
-:root:is([data-theme="race"],[data-theme="wall"],[data-theme="mafia"]) .cats button {
- position:relative;isolation:isolate;min-height:84px;overflow-wrap:anywhere;line-height:1.15;
- box-shadow:0 4px 14px #0005;font-size:clamp(12px,3.25vw,15px);
-}
-:root:is([data-theme="race"],[data-theme="wall"],[data-theme="mafia"]) .cats small {line-height:1.1;margin-top:5px;}
-:root[data-theme="race"] .cats button {
- text-align:center;border-radius:45px;padding:12px 18px;
- border:2px solid #6a737d;color:#fff4ea;
- box-shadow:inset 0 0 0 5px #101114,inset 0 0 0 6px #505862,0 4px 13px #0008;
- background:repeating-linear-gradient(130deg,#353b43 0 3px,#191c21 3px 7px);
-}
-:root[data-theme="race"] .cats button::before {
- content:"";position:absolute;inset:10px;border-radius:35px;background:#1a1e23;z-index:-1;
-}
-:root[data-theme="race"] .cats button:is(:hover,.selected) {border-color:#ff8b43;}
-:root[data-theme="wall"] .cats button {
- color:#fff1cf;background:#13291f url("./assets/controls/stock-card.svg") center/100% 100% no-repeat;
- border-color:#81a184;border-radius:3px;padding:14px 29px 14px 14px;
-}
-:root[data-theme="wall"] .cats button:is(:hover,.selected) {border-color:#f8cc77;filter:brightness(1.17);}
-:root[data-theme="mafia"] .cats button {
- color:#ffedc9;background:transparent url("./assets/controls/bullet-card.svg") center/100% 100% no-repeat;
- border-color:transparent;border-radius:10px;padding:14px 32px 14px 20px;box-shadow:none;
-}
-:root[data-theme="mafia"] .cats button:is(:hover,.selected) {border-color:#ad8053;filter:brightness(1.23);}
-@media (max-width:350px) {
- :root[data-theme="race"] .cats button {padding-inline:13px;}
- :root[data-theme="mafia"] .cats button {padding-left:17px;padding-right:27px;}
- :root[data-theme="wall"] .cats button {padding-right:18px;}
- :root[data-theme="wall"] #add {padding-left:40px;padding-right:83px;}
- :root[data-theme="mafia"] #add {padding-right:65px;}
-}
-
-/* Author theme-wide surfaces use a high-specificity selector; preserve exact category silhouettes. */
-:root[data-theme="wall"] #content .cats button {
- background:#13291f url("./assets/controls/stock-card.svg") center/100% 100% no-repeat;
- clip-path:polygon(0 13%,7% 0,100% 0,100% 85%,93% 100%,0 100%);
-}
-:root[data-theme="mafia"] #content .cats button {
- background:transparent url("./assets/controls/bullet-card.svg") center/100% 100% no-repeat;
-}
-:root[data-theme="wall"] #content .cats button:focus-visible,
-:root[data-theme="mafia"] #content .cats button:focus-visible {outline-offset:-5px;}
-
 /* IBM Plex Sans is packaged locally; Cyrillic and Latin are loaded only as needed. */
 @font-face {
  font-family:"IBM Plex Sans";font-style:normal;font-weight:100 700;font-display:swap;
@@ -193,7 +133,3 @@
 :root {--oleg-font:"IBM Plex Sans",system-ui,sans-serif;}
 :root body,:root :is(button,input,textarea,select),
 :root[data-theme="mafia"] :is(.hero h1,.brand strong,.panel h2) {font-family:var(--oleg-font);}
-:root[data-theme="race"] #add {
- height:clamp(68px,21vw,92px);padding:clamp(13px,5vw,25px) min(25%,100px) 0;
- font-size:clamp(12.5px,3.8vw,16px);font-weight:700;letter-spacing:0;
-}

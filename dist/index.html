@@ -5,17 +5,19 @@
 <link rel="stylesheet" href="./style.css">
 <link rel="stylesheet" href="./race.css">
 <link rel="stylesheet" href="./profiles.css">
+<link rel="stylesheet" href="./controls.css">
 <script src="https://telegram.org/js/telegram-web-app.js"></script>
 </head><body>
 <div class="shell">
-<header class="mast"><div class="brand"><span class="mark"><img src="./assets/oleg.webp" alt="" width="42" height="42" /></span><div><div class="kicker">ЛИЧНОЕ ПРОСТРАНСТВО</div><strong>Олег</strong></div></div><div class="mast-actions"><button type="button" class="minor" id="settings" disabled aria-label="Настройки Олега">⚙ Настройки</button></div></header>
+<header class="mast"><div class="brand"><span class="mark"><img id="avatar" src="./assets/oleg-neutral.webp" alt="" width="52" height="52" /></span><div><div class="kicker">ЛИЧНОЕ ПРОСТРАНСТВО</div><strong>Олег</strong></div></div><div class="mast-actions"><button type="button" class="minor" id="settings" disabled aria-label="Настройки Олега">⚙ Настройки</button></div></header>
 <main>
 <section class="hero"><p class="kicker" id="day"></p><h1 id="heading">Сегодня</h1><p id="subtitle">Дела на сегодня в одном месте.</p></section>
 <div id="demo" class="demo" hidden>Демо: данные остаются в этом браузере, уведомления не отправляются.</div>
 <nav aria-label="Разделы задач" id="nav"><button data-view="today" aria-pressed="true">Сегодня</button><button data-view="categories">Категории</button><button data-view="done">Готово</button><button data-view="late">Просрочено</button></nav>
 <div id="content" aria-live="polite"><p class="empty">Загружаю задачи…</p></div>
 </main>
-<footer><button id="add" class="primary">＋ Новая задача</button></footer>
+<footer><button id="add" class="primary" aria-label="Новая задача">
+<span class="add-plus" aria-hidden="true">+</span><span class="add-label">Новая задача</span><span class="add-motif" aria-hidden="true"><svg viewBox="0 0 54 28" class="stock-motion" focusable="false"><path d="M1 22h52M1 14h52M1 6h52" class="plot-grid"/><path d="m3 22 10-7 9 2 11-10 8 3 10-7m0 0h-7m7 0v7" class="plot-line"/></svg></span></button></footer>
 </div>
 <dialog id="editor" aria-labelledby="editorTitle"><form id="form"><header><h2 id="editorTitle">Новая задача</h2><button class="close" type="button" aria-label="Закрыть">×</button></header>
 <label>Что нужно сделать?<textarea id="title" rows="3" maxlength="300" required placeholder="Например, обновить прайс"></textarea></label>
