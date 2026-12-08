@@ -139,7 +139,9 @@ test('allowlisted accounts do not share tasks, drafts, categories, theme, onboar
   const create=(c,nonce,title,category)=>app({action:'create',nonce,task:{title,category,priority:'green',repeat:'none',due}},c);
   let profile=await create(ctx,'private-oleg-1','Личное владельца','personal');
   const ownerId=profile.items[0].id;
-  assert.equal((await app({action:'list',guestCtx},guestCtx)).items.length,0);
+  const firstGuest=await app({action:'list'},guestCtx);
+  assert.deepEqual(Object.values(firstGuest.categories),['Личное','Работа','Досуг']);
+  assert.equal(firstGuest.items.length,0);assert.equal(firstGuest.theme,'neutral');
   await assert.rejects(app({action:'list'},other),/Доступ/);
   await assert.rejects(app({action:'done',id:ownerId,occ:1,owner},guestCtx),/не актуальна/);
   profile=await app({action:'saveCategory',name:'Проекты'},guestCtx);
@@ -157,7 +159,7 @@ test('allowlisted accounts do not share tasks, drafts, categories, theme, onboar
   assert.deepEqual(g.items.map(t=>[t.title,t.category]),[['Личное гостя',cat],['проверить заявку',cat]]);
   assert.equal(g.categories[cat],'Мои проекты');assert.equal(g.theme,'mafia');assert.equal(g.tutorialDone,true);
   assert.deepEqual(o.items.map(t=>t.title),['Личное владельца']);
-  assert.equal(o.categories[cat],undefined);assert.equal(o.theme,'race');assert.equal(o.tutorialDone,false);
+  assert.equal(o.categories[cat],undefined);assert.equal(o.theme,'neutral');assert.equal(o.tutorialDone,false);
   await tick({});
   const alerts=sent.filter(m=>m.text.startsWith('Напоминание'));
   assert.equal(alerts.length,2);
@@ -166,4 +168,21 @@ test('allowlisted accounts do not share tasks, drafts, categories, theme, onboar
   await app({action:'done',id:g.items[0].id,occ:g.items[0].occ},guestCtx);
   assert.equal((await app({action:'list'},ctx)).items[0].done,false);
  }finally{Date.now=old;}
+});
+
+test('morning digest includes active drafts without deadlines, omitting completed ones',async()=>{
+ reset();
+ const {digest}=await import('../tgcloud/lib/messages.js');
+ const orig=Date.now;
+ try{
+  Date.now=()=>parseLocal('2026-12-09T09:00');
+  const create=(nonce,title)=>app({action:'create',nonce,task:{title,category:'personal',priority:'green',repeat:'none',due:''}},ctx);
+  await create('pending-no-due-1','Назначить встречу');
+  const profile=await create('done-no-due-01','Закрыто без срока');
+  await app({action:'done',id:profile.items[1].id,occ:profile.items[1].occ},ctx);
+  await tick({daily:'morning'});
+  assert.match(sent[0].text,/Назначить дедлайн · 1\n• Назначить встречу/);
+  assert.doesNotMatch(sent[0].text,/Закрыто без срока/);
+  assert.doesNotMatch(digest({items:[]},Date.now()),/Назначить дедлайн/);
+ }finally{Date.now=orig;}
 });

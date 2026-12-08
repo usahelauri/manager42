@@ -1,26 +1,27 @@
 export const cats={personal:'Личное',shots:'Шотские задачи',market:'Маркетные задачи',steel:'Столярные задачи',design:'Дизайн'};
-export const themes={race:'Формула-1',wall:'Волк с Уолл-стрит',mafia:'Мафия'};
-export const userCategories=d=>({...cats,...d?.categories});
+export const simpleCats={personal:'Личное',work:'Работа',leisure:'Досуг'};
+export const themes={neutral:'Нейтральная',race:'Скорость',wall:'Финансы',mafia:'Сицилия'};
+export const userCategories=(d,legacy=true)=>({...legacy?cats:simpleCats,...d?.categories});
 const normalized=x=>x.toLowerCase().replace(/ё/gu,'е');
-export function setCategory(d,id,value){
+export function setCategory(d,id,value,legacy=true){
  const name=typeof value==='string'?value.trim().replace(/\s+/gu,' '):'';
  if(!name||name.length>40||/[\u0000-\u001f\u007f]/u.test(name))throw Error('Введите название до 40 знаков.');
- const list=userCategories(d);
+ const list=userCategories(d,legacy);
  if(Object.entries(list).some(([k,v])=>k!==id&&normalized(name)===normalized(v)))throw Error('Категория с таким названием уже есть.');
  if(id!=null&&!Object.hasOwn(list,id))throw Error('Категория не найдена.');
  if(id==null&&Object.keys(list).length>=30)throw Error('Можно создать не больше 30 категорий.');
  d.categories??={};
  d.categories[id??('custom-'+crypto.randomUUID())]=name;
 }
-export function profileState(d,now){
- return {items:d.items,now,categories:userCategories(d),theme:d.theme??'race',tutorialDone:d.tutorialDone===true};
+export function profileState(d,now,legacy=true){
+ return {items:d.items,now,categories:userCategories(d,legacy),theme:d.theme??'neutral',tutorialDone:d.tutorialVersion===2};
 }
-export function changePreference(d,input){
- if(input.action==='saveCategory')setCategory(d,input.id,input.name);
+export function changePreference(d,input,legacy=true){
+ if(input.action==='saveCategory')setCategory(d,input.id,input.name,legacy);
  else if(input.action==='setTheme'){
   if(!Object.hasOwn(themes,input.theme))throw Error('Неизвестная тема.');
   d.theme=input.theme;
- } else if(input.action==='finishTutorial')d.tutorialDone=true;
+ } else if(input.action==='finishTutorial')d.tutorialVersion=2;
  else return false;
  return true;
 }
@@ -56,7 +57,12 @@ export function infer(input,now=Date.now(),categories=cats) {
  const label=normalized(parts[0].trim()).replace(/^категория\s*[—-]?\s*/u,'');
  const named=Object.entries(categories).find(([,v])=>normalized(v)===label);
  if(named&&parts.length>1)title=parts.slice(1).join(',').trim()||title;
- const category=named?.[0]??bins.find(([,p])=>p.test(s))?.[0]??'personal';
+ const work=/(?:работ[аеуы]|офис|смен[ау]|проект|коллег)/iu.test(s);
+ const leisure=/(?:досуг|кино|прогулк|отдых|сходить в парк)/iu.test(s);
+ const inferred=bins.find(([,p])=>p.test(s))?.[0];
+ const category=named?.[0]??(inferred&&Object.hasOwn(categories,inferred)?inferred:
+  leisure&&Object.hasOwn(categories,'leisure')?'leisure':
+  (inferred||work)&&Object.hasOwn(categories,'work')?'work':'personal');
  const priority=/стартрон|очень важ|срочн|катастроф|критич/iu.test(s)?'red':/паникер|важн|особого вниман/iu.test(s)?'yellow':'green';
  let date=null;
  const t=local(now);

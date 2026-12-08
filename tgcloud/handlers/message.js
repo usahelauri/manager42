@@ -1,5 +1,5 @@
 import { api } from 'sdk';
-import { allowed } from '../lib/config.js';
+import { OWNER, allowed } from '../lib/config.js';
 import { infer, userCategories } from '../lib/core.js';
 import { mutate } from '../lib/storage.js';
 import { kb, appButton, taskText } from '../lib/messages.js';
@@ -13,14 +13,14 @@ export default async function (msg) {
  if(/^\/(start|help|tasks)(?:\s|$)/u.test(text)){
   await mutate(user,d=>{d.enabled=true;});
   const b=appButton();
-  return send('Я Олег, ваш помощник с задачами. Напишите задачу, например: «Маркетные, срочно, обновить прайс завтра в 15:00». Перед сохранением покажу черновик.',b?kb([b]):null);
+  return send('Привет! Я Олег. Помогаю разложить дела по полочкам и напоминаю о сроках.\n\nНапишите задачу, например: «Личное, позвонить маме завтра в 15:00». Перед сохранением покажу черновик.',b?kb([b]):null);
  }
  if(text.startsWith('/'))return send('Для подсказки отправьте /help.');
  if(!text)return;
  if(text.length>1000)return send('Сообщение слишком длинное. Отправьте одну задачу до 1000 знаков.');
  const id=String(msg.message_id), now=Date.now();
  const preview=await mutate(user,d=>{
-   const categories=userCategories(d);
+   const categories=userCategories(d,user===OWNER);
    const f=infer(text,now,categories);
    d.enabled=true;
    for(const [key,draft] of Object.entries(d.drafts)) if(now-draft.at>86400000)delete d.drafts[key];

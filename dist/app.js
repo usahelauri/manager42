@@ -8,7 +8,7 @@ let state={items:[],now:Date.now()}, active='today', group=null, editing=null, n
 const mk=(tag,cls,txt)=>{const x=document.createElement(tag);if(cls)x.className=cls;if(txt!==undefined)x.textContent=txt;return x;};
 const btn=(txt,fn,cls)=>{const b=mk('button',cls,txt);b.type='button';b.onclick=fn;return b;};
 function options(id,map){const m=$(id);for(const [k,v] of Object.entries(map)){const o=mk('option',null,v);o.value=k;m.append(o);}}
-options('#category',cats);options('#theme',themes);options('#priority',levels);options('#repeat',repeats);
+options('#category',cats);options('#theme',themes);options('#tourTheme',themes);options('#priority',levels);options('#repeat',repeats);
 function preview(input){
  const list=JSON.parse(localStorage.getItem(key)||'[]'), now=Date.now();
  const stored=JSON.parse(localStorage.getItem(key+'-prefs')||'{}');
@@ -43,7 +43,7 @@ function card(d){
  b.append(mk('strong',null,d.title));
  const info=mk('div','meta');
  const [datePart,timePart]=d.due?local(d.due).split('T'):[];
- const date=d.due?(datePart===local(state.now).slice(0,10)?timePart:datePart.split('-').reverse().join('.')+' · '+timePart):(d.done?'Без срока':'Назначить срок');
+ const date=d.due?(datePart===local(state.now).slice(0,10)?timePart:datePart.split('-').reverse().join('.')+' · '+timePart):(d.done?'Дедлайн не назначен':'Назначить дедлайн');
  info.append(mk('span','prio '+d.priority,levels[d.priority]),mk('span',null,(state.categories??cats)[d.category]),mk('span',null,date));
  if(d.repeat!=='none')info.append(mk('span',null,repeats[d.repeat]));
  if(late)info.append(mk('span','late','🚨 Космодемьянец'));
@@ -59,22 +59,26 @@ function list(name,items,empty){
  root.append(...items.map(card));
 }
 function render(){
- document.documentElement.dataset.theme=state.theme??'race';
+ document.documentElement.dataset.theme=state.theme??'neutral';
  $('#category').replaceChildren();options('#category',state.categories??cats);
  const friendly=(new Intl.DateTimeFormat('ru-RU',{timeZone:'Europe/Moscow',weekday:'long',day:'numeric',month:'long'})).format(state.now);
  $('#day').textContent=friendly.toUpperCase();
- $('#heading').textContent={today:'Сегодня',categories:'Категории',nodue:'Без срока',done:'Готово',late:'Просрочено'}[active];
+ $('#heading').textContent={today:'Сегодня',categories:'Категории',done:'Готово',late:'Просрочено'}[active];
  const all=state.items??[];
  const score={red:0,yellow:1,green:2};
  const run=all.filter(d=>!d.done).sort((a,b)=>score[a.priority]-score[b.priority]||(a.due??Infinity)-(b.due??Infinity)||a.created-b.created);
  const dueToday=run.filter(d=>today(d,state.now));
+ const missing=run.filter(d=>!d.due);
  const overdue=all.filter(d=>isLate(d,state.now)||finishedLate(d)).sort((a,b)=>a.due-b.due);
  const done=all.filter(d=>d.done&&!finishedLate(d)).sort((a,b)=>b.completed-a.completed);
- $('#subtitle').textContent={today:dueToday.length+' на сегодня · '+run.filter(d=>isLate(d,state.now)).length+' просрочено',categories:'Откройте нужное направление.',nodue:'Можно вернуться и назначить срок позже.',done:'Задачи без просрочки. Останутся здесь, пока вы их не удалите.',late:'Все категории вместе, в том числе задачи, закрытые с опозданием.'}[active];
+ $('#subtitle').textContent={today:dueToday.length+' на сегодня · '+missing.length+' ждут дедлайна · '+run.filter(d=>isLate(d,state.now)).length+' просрочено',categories:'Откройте нужное направление.',done:'Задачи без просрочки. Останутся здесь, пока вы их не удалите.',late:'Все категории вместе, в том числе задачи, закрытые с опозданием.'}[active];
  for(const b of document.querySelectorAll('nav button'))b.setAttribute('aria-pressed',String(b.dataset.view===active));
  root.replaceChildren();
- if(active==='today')list(null,dueToday,'На сегодня пока нет задач.');
- if(active==='nodue')list(null,run.filter(d=>!d.due),'Нет задач без срока.');
+ if(active==='today'){
+  if(dueToday.length||!missing.length)list(null,dueToday,'На сегодня пока нет задач.');
+  if(missing.length)list('Назначить дедлайн',missing,'');
+ }
+
  if(active==='done'){
   const personal=done.filter(d=>d.category!=='shots'), shots=done.filter(d=>d.category==='shots');
   list('К прянику',personal,'Пока нет задач к прянику.');
@@ -149,7 +153,7 @@ function editCategory(id=null){
 }
 function resetCategory(){catForm.hidden=true;$('#newCategory').hidden=false;catEdit=null;}
 function renderSettings(){
- $('#theme').value=state.theme??'race';
+ $('#theme').value=state.theme??'neutral';
  $('#categorySettings').replaceChildren(...Object.entries(state.categories??cats).map(([id,name])=>{
   const r=mk('div','category-setting');const b=btn('Изменить',()=>editCategory(id),'minor');
   b.setAttribute('aria-label','Переименовать: '+name);
@@ -168,34 +172,69 @@ $('#settingsClose').onclick=()=>{if(!loading)settings.close();};
 settings.addEventListener('cancel',e=>{if(loading)e.preventDefault();});
 $('#newCategory').onclick=()=>editCategory();
 $('#cancelCategory').onclick=resetCategory;
-catForm.onsubmit=async e=>{e.preventDefault();$('#settingsError').textContent='';if(await preference({action:'saveCategory',id:catEdit,name:$('#categoryName').value}))resetCategory();};
+catForm.onsubmit=async e=>{e.preventDefault();$('#settingsError').textContent=$('#tourError').textContent='';if(await preference({action:'saveCategory',id:catEdit,name:$('#categoryName').value}))resetCategory();};
 $('#theme').onchange=async e=>{
  const value=e.target.value;e.target.disabled=true;$('#settingsError').textContent='';
- try{if(!await preference({action:'setTheme',theme:value})) e.target.value=state.theme??'race';}
+ try{if(!await preference({action:'setTheme',theme:value})) e.target.value=state.theme??'neutral';}
  finally{e.target.disabled=false;}
 };
 const slides=[
- ['Все дела на сегодня','«Сегодня» показывает задачи с дедлайном на сегодня. Чтобы посмотреть дела без даты или выбрать направление, откройте нужную вкладку.'],
- ['Добавьте задачу','Нажмите «Новая задача» и укажите категорию, важность и срок. Можно и написать боту в личку: он покажет черновик, а вы подтвердите его. Свои категории добавляются в настройках.'],
- ['Цвета и просрочка','Зелёные «Марлины» — обычные, жёлтые «Паникёры» — требуют внимания, красные «Стартроны» — критичные. «Космодемьянец» означает, что срок уже прошёл, независимо от цвета. Напоминания приходят от бота.'],
- ['Где лежат выполненные','Закрытые вовремя лежат в «Готово», а завершённые с опозданием остаются в «Просрочено». Всё хранится, пока вы сами не удалите завершённую задачу.']
+ {title:'Привет, я Олег',paragraphs:['Помогаю структурировать время: разбиваю дела по категориям и показываю, чем заняться сегодня.','О сроках напоминаю в Telegram. Выберите тему или оставьте нейтральную белую.']},
+ {title:'Что в разделе «Сегодня»',paragraphs:['Здесь задачи с дедлайном на сегодня. Задачи без дедлайна тоже остаются здесь, в блоке «Назначить дедлайн», пока вы не укажете срок.','В «Готово» хранятся задачи, закрытые вовремя. В «Просрочено» видны все задачи, срок которых прошёл, даже если вы закрыли их позже.']},
+ {title:'Разложите дела по категориям',paragraphs:['Для начала подойдут «Личное», «Работа» и «Досуг». Можно оставить свои категории, добавить новую или переименовать существующую прямо здесь.','При переименовании все задачи останутся в той же категории.']},
+ {title:'Как добавить и закрыть задачу',paragraphs:['Нажмите «Новая задача». Впишите дело, выберите категорию и важность, добавьте дедлайн, если он известен.','Можно написать задачу боту в личку: он покажет, что понял, а вы подтвердите. Когда закончите, нажмите «Выполнено» в приложении или в сообщении от бота.']},
+ {title:'Цвета и просрочка',levels:[
+  ['green','Марлины','Простые, несрочные задачи, которые всё равно нужно сделать.'],
+  ['yellow','Паникёры','Важные задачи, но запас времени ещё есть.'],
+  ['red','Стартроны','Очень важные задачи без запаса времени. Откладывать нельзя.'],
+  ['late','Космодемьянец','Любая просроченная задача, независимо от цвета. Бот напоминает каждый час, кроме тихих часов, пока вы не отметите её выполненной.']
+ ]}
 ];
+const controls=$('#categoryControls');
+let welcomePreview=false;
 function renderTour(){
+ const slide=slides[step];
  $('#tourStep').textContent='ЗНАКОМСТВО · '+(step+1)+' / '+slides.length;
- $('#tourTitle').textContent=slides[step][0];$('#tourBody').textContent=slides[step][1];
+ $('#tourTitle').textContent=slide.title;
+ const body=$('#tourBody');
+ const text=(slide.paragraphs??[]).map(x=>mk('p',null,x));
+ const priorities=(slide.levels??[]).map(([type,name,desc])=>{
+  const item=mk('section','tour-priority');
+  item.append(mk('strong','prio '+type,name),mk('p',null,desc));return item;
+ });
+ body.replaceChildren(...text,...priorities);
+ $('#welcomeTheme').hidden=step!==0;
+ if(step===2){$('#tourCategories').append(controls);renderSettings();}
+ else {$('#settingsCategories').append(controls);resetCategory();}
+ document.documentElement.toggleAttribute('data-welcome',step===0&&!welcomePreview);
  $('#tourBack').hidden=step===0;
  $('#tourNext').textContent=step===slides.length-1?'Готово':'Дальше';
 }
 function openTour(replay=false){
- step=0;tourReplay=replay;$('#tourError').textContent='';renderTour();tour.showModal();
+ step=0;tourReplay=replay;welcomePreview=false;
+ $('#tourTheme').value=state.theme??'neutral';
+ $('#tourError').textContent='';renderTour();tour.showModal();
 }
 async function closeTour(){
  if(loading)return;
  if(tourReplay||await preference({action:'finishTutorial'}))tour.close();
 }
+tour.addEventListener('close',()=>{
+ document.documentElement.removeAttribute('data-welcome');
+ $('#settingsCategories').append(controls);resetCategory();renderSettings();
+});
+$('#tourTheme').onchange=async e=>{
+ const el=e.currentTarget, value=el.value;
+ el.disabled=true;$('#tourError').textContent='';
+ try{if(await preference({action:'setTheme',theme:value})){
+  welcomePreview=true;document.documentElement.removeAttribute('data-welcome');
+ }else el.value=state.theme??'neutral';}
+ finally{el.disabled=false;}
+};
 $('#tourSkip').onclick=closeTour;
-$('#tourBack').onclick=()=>{if(!loading&&step>0){step--;renderTour();}};
-$('#tourNext').onclick=()=>{if(loading)return;if(step===slides.length-1)void closeTour();else{step++;renderTour();}};
+function changeStep(next){step=next;$('#tourError').textContent='';renderTour();$('#tourTitle').setAttribute('tabindex','-1');$('#tourTitle').focus();}
+$('#tourBack').onclick=()=>{if(!loading&&step>0)changeStep(step-1);};
+$('#tourNext').onclick=()=>{if(loading)return;if(step===slides.length-1)void closeTour();else changeStep(step+1);};
 tour.addEventListener('cancel',e=>{e.preventDefault();void closeTour();});
 $('#showTutorial').onclick=()=>{settings.close();openTour(true);};
 tg?.ready?.();tg?.expand?.();

@@ -1,18 +1,18 @@
 import { EndpointError } from 'sdk';
-import { allowed } from '../lib/config.js';
+import { OWNER, allowed } from '../lib/config.js';
 import { read, mutate } from '../lib/storage.js';
 import { taskFields, newTask, finishTask, removeCompleted, local, profileState, changePreference, userCategories } from '../lib/core.js';
 
 export default async function(input,ctx){
  const user=ctx.initData?.user?.id;
  if(!allowed(user))throw new EndpointError('Доступ по приглашению.');
- const now=Date.now();
+ const now=Date.now(), legacy=user===OWNER;
  if(input?.action==='list'){
-  return profileState(await read(user),now);
+  return profileState(await read(user),now,legacy);
  }
  try{return await mutate(user,d=>{
-  if(changePreference(d,input))return profileState(d,now);
-  const f=['create','edit'].includes(input?.action)?taskFields(input.task,userCategories(d)):null;
+  if(changePreference(d,input,legacy))return profileState(d,now,legacy);
+  const f=['create','edit'].includes(input?.action)?taskFields(input.task,userCategories(d,legacy)):null;
   const id=typeof input.id==='string'?input.id:null;
   const item=d.items.find(t=>t.id===id);
   if(input.action==='create'){
@@ -34,6 +34,6 @@ export default async function(input,ctx){
    if(!removeCompleted(d.items,id))throw Error('Можно удалить только завершённую задачу.');
   } else throw Error('Неизвестное действие.');
   d.enabled=true;
-  return profileState(d,now);
+  return profileState(d,now,legacy);
  });}catch(e){throw new EndpointError(e.message);}
 }
