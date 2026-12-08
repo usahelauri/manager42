@@ -133,3 +133,31 @@
 :root {--oleg-font:"IBM Plex Sans",system-ui,sans-serif;}
 :root body,:root :is(button,input,textarea,select),
 :root[data-theme="mafia"] :is(.hero h1,.brand strong,.panel h2) {font-family:var(--oleg-font);}
+
+/* Live-looking, isolated examples for the first-run guide. */
+.tour-sample{display:grid;min-width:0;gap:8px;padding:12px;border:1px solid var(--line);border-radius:14px;background:var(--bg);color:var(--fg)}
+.tour-sample .kicker{color:var(--secondary);font-size:10px;letter-spacing:.11em}
+.tour-sample .tour-tabs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px;padding:0;overflow:visible}
+.tour-sample .tour-tabs button{min-width:0;padding:5px 3px;white-space:normal;overflow-wrap:anywhere;line-height:1.15}
+.tour-sample .tour-tabs [aria-pressed=true]{border:2px solid var(--focus);box-shadow:0 0 0 1px var(--bg) inset}
+.tour-sample .row{padding:9px 10px;border:1px solid var(--line);border-radius:9px;background:var(--surface);color:var(--fg)}
+.tour-sample .row.openlate{border-color:#e96e7b}
+.tour-sample .task{width:100%;min-width:0}
+.tour-sample .tour-note{font-size:12px;color:var(--secondary)}
+.tour-sample-detail{display:grid;gap:6px;min-width:0}
+.tour-sample .tour-add.primary{grid-template-columns:30px minmax(0,1fr) 24px;min-height:50px;gap:7px;padding:7px 8px}
+.tour-sample .tour-add .add-plus{width:30px;height:30px}
+.tour-sample .tour-add .add-label{font-size:15px;white-space:normal}
+.tour-sample .tour-add .add-motif{width:24px}
+@media(min-width:400px){.tour-sample .tour-tabs{grid-template-columns:repeat(4,minmax(0,1fr))}}
+/* Guide navigation stays visible even on short screens. */
+#tourDialog{scroll-padding-bottom:72px}
+#tourDialog .panel-actions{position:sticky;bottom:-20px;z-index:1;background:var(--bg);border-top:1px solid var(--line);margin:0 -20px -20px;padding:8px 12px}
+#tourDialog .panel-actions button{min-height:40px;padding-inline:12px}
+@media(max-width:360px){
+ #tourDialog .panel{padding:14px;gap:12px}
+ #tourDialog .panel-actions{bottom:-14px;margin:0 -14px -14px;padding:7px 8px;gap:4px}
+ #tourDialog .panel-actions button{padding-inline:9px}
+}
+:root[data-theme="neutral"] .tour-sample .tour-add.primary{grid-template-columns:30px minmax(0,1fr)}
+:root[data-theme="neutral"] .tour-sample .add-motif{display:none}

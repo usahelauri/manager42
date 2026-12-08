@@ -2,7 +2,7 @@
 .mark {width:52px;height:52px;flex:0 0 52px}
 .mark img {width:100%;height:100%;object-position:center}
 .brand strong {line-height:1.04}
-#add.primary {
+:is(#add,.tour-add).primary {
  display:grid;grid-template-columns:34px minmax(0,1fr) 40px;align-items:center;gap:12px;
  width:min(100%,520px);min-height:62px;margin:0 auto;padding:10px 15px;
  border:1px solid var(--cta-edge,#dedee4);border-radius:16px;
@@ -10,8 +10,8 @@
  box-shadow:inset 0 1px 0 #ffffff31,0 6px 16px #0003;
  text-align:left;transition:filter .15s ease,transform .15s ease;
 }
-#add.primary:hover:not(:disabled) {background:var(--cta-fill,#252629);filter:brightness(1.09)}
-#add.primary:active:not(:disabled) {transform:translateY(1px);filter:brightness(.93)}
+:is(#add,.tour-add).primary:hover:not(:disabled) {background:var(--cta-fill,#252629);filter:brightness(1.09)}
+:is(#add,.tour-add).primary:active:not(:disabled) {transform:translateY(1px);filter:brightness(.93)}
 .add-plus {display:grid;place-items:center;width:34px;height:34px;border-radius:10px;background:var(--cta-chip,#fff2);font-size:23px;font-weight:650;line-height:1}
 .add-label {font-size:clamp(16px,4.36vw,20px);font-weight:700;line-height:1.14;white-space:nowrap;letter-spacing:-.02em}
 .add-motif {display:block;position:relative;width:40px;height:26px;opacity:.76;pointer-events:none}
@@ -19,8 +19,8 @@
 .plot-grid {fill:none;stroke:currentColor;stroke-width:1;opacity:.2}
 .plot-line {fill:none;stroke:currentColor;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round;transition:transform .17s ease}
 :root[data-theme="wall"] .stock-motion {display:block}
-:root[data-theme="wall"]:not([data-welcome]) #add:active .plot-line {transform:translate(1px,-3px)}
-:root[data-theme="race"]:not([data-welcome]) #add {
+:root[data-theme="wall"]:not([data-welcome]) :is(#add,.tour-add):active .plot-line {transform:translate(1px,-3px)}
+:root[data-theme="race"]:not([data-welcome]) :is(#add,.tour-add) {
  --cta-fill:linear-gradient(112deg,#ff9b55,#ff6d2d);--cta-text:#231004;
  --cta-chip:#26120719;--cta-edge:#ffb885;
 }
@@ -28,12 +28,12 @@
  content:"";position:absolute;inset:1px 2px;background:repeating-linear-gradient(130deg,transparent 0 7px,#301505 7px 10px,transparent 10px 15px);
  mask-image:linear-gradient(100deg,transparent 3%,#000 85%);opacity:.65
 }
-:root[data-theme="wall"]:not([data-welcome]) #add {
+:root[data-theme="wall"]:not([data-welcome]) :is(#add,.tour-add) {
  --cta-fill:linear-gradient(137deg,#344d3a,#172d24 64%);--cta-text:#fff1cf;
  --cta-chip:#e6c17c26;--cta-edge:#a8af78;
 }
 :root[data-theme="wall"]:not([data-welcome]) .add-motif {color:#ebc679;opacity:.96}
-:root[data-theme="mafia"]:not([data-welcome]) #add {
+:root[data-theme="mafia"]:not([data-welcome]) :is(#add,.tour-add) {
  --cta-fill:linear-gradient(104deg,#7a5735,#423021 45%,#342317);--cta-text:#fff3dc;
  --cta-chip:#ffde9e24;--cta-edge:#a78255;
 }
@@ -42,7 +42,7 @@
  border:1px solid #dcb680;box-shadow:inset 0 0 0 4px #614428;opacity:.8
 }
 :root:is([data-theme="neutral"],[data-welcome]) .add-motif{visibility:hidden}
-:root:is([data-theme="neutral"],[data-welcome]) #add.primary {--cta-edge:#252629}
+:root:is([data-theme="neutral"],[data-welcome]) :is(#add,.tour-add).primary {--cta-edge:#252629}
 :root:not([data-welcome]):is([data-theme="race"],[data-theme="wall"],[data-theme="mafia"]) main {padding-bottom:104px}
 #content .cats {grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
 #content .cats button {
@@ -78,10 +78,10 @@
 #content .cats button:focus-visible {outline-offset:-4px}
 @media (max-width:350px) {
  .mast {gap:6px}.mast-actions #settings{padding-inline:7px}
- #add.primary {gap:9px;padding-inline:13px}
+ :is(#add,.tour-add).primary {gap:9px;padding-inline:13px}
  #content .cats button{padding-inline:12px}
 }
 @media (prefers-reduced-motion:reduce) {
- #add.primary,.plot-line {transition:none}
- #add.primary:active:not(:disabled),:root[data-theme="wall"]:not([data-welcome]) #add:active .plot-line {transform:none}
+ :is(#add,.tour-add).primary,.plot-line {transition:none}
+ :is(#add,.tour-add).primary:active:not(:disabled),:root[data-theme="wall"]:not([data-welcome]) :is(#add,.tour-add):active .plot-line {transform:none}
 }

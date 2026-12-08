@@ -79,7 +79,7 @@ function render(){
  const overdue=all.filter(d=>isLate(d,state.now)||finishedLate(d)).sort((a,b)=>a.due-b.due);
  const done=all.filter(d=>d.done&&!finishedLate(d)).sort((a,b)=>b.completed-a.completed);
  $('#subtitle').textContent={today:dueToday.length+' на сегодня · '+missing.length+' ждут дедлайна · '+run.filter(d=>isLate(d,state.now)).length+' просрочено',categories:'Откройте нужное направление.',done:'Задачи без просрочки. Останутся здесь, пока вы их не удалите.',late:'Все категории вместе, в том числе задачи, закрытые с опозданием.'}[active];
- for(const b of document.querySelectorAll('nav button'))b.setAttribute('aria-pressed',String(b.dataset.view===active));
+ for(const b of document.querySelectorAll('#nav button'))b.setAttribute('aria-pressed',String(b.dataset.view===active));
  root.replaceChildren();
  if(active==='today'){
   if(dueToday.length||!missing.length)list(null,dueToday,'На сегодня пока нет задач.');
@@ -151,7 +151,7 @@ $('.close').onclick=()=>{if(!loading)editor.close();};
 editor.addEventListener('cancel',e=>{if(loading)e.preventDefault();});
 $('#clear').onclick=()=>{$('#due').value='';$('#repeat').value='none';};
 $('#add').onclick=()=>openForm(null,active==='categories'?group:null);
-for(const b of document.querySelectorAll('nav button'))b.onclick=()=>{active=b.dataset.view;render();};
+for(const b of document.querySelectorAll('#nav button'))b.onclick=()=>{active=b.dataset.view;render();};
 const settings=$('#settingsDialog'), tour=$('#tourDialog'), catForm=$('#categoryForm');
 let catEdit=null, step=0, tourReplay=false;
 function editCategory(id=null){
@@ -201,6 +201,61 @@ const slides=[
 ];
 const controls=$('#categoryControls');
 let welcomePreview=false;
+function tourSample(){
+ if(![1,2,3,4].includes(step))return null;
+ const box=mk('section','tour-sample');
+ box.setAttribute('aria-label','Пример интерфейса');
+ box.append(mk('p','kicker','КАК ЭТО ВЫГЛЯДИТ'));
+ const detail=mk('div','tour-sample-detail');
+ detail.setAttribute('aria-live','polite');
+ const row=(title,status,text)=>{
+  const el=mk('div','row'+(status==='late'?' openlate':''));
+  const info=mk('div','task');
+  const meta=mk('div','meta');
+  if(status)meta.append(mk('span',status==='late'?'late':status==='done'?'done-tag':'prio '+status,status==='late'?'🚨 Космодемьянец':status==='done'?'Выполнено':levels[status]));
+  if(text)meta.append(mk('span',null,text));
+  info.append(mk('strong',null,title),meta);el.append(info);return el;
+ };
+ if(step===1||step===2){
+  const nav=mk('nav','tour-tabs');
+  nav.setAttribute('aria-label','Попробуйте переключить раздел');
+  const views={
+   today:['Сегодня','Позвонить поставщику','green','Сегодня · 16:00'],
+   categories:['Категории','Работа',null,'2 открытые задачи'],
+   done:['Готово','Отправить макет','done','Закрыта вовремя'],
+   late:['Просрочено','Обновить прайс','late','Срок прошёл']
+  };
+  const show=id=>{
+   for(const node of nav.children)node.setAttribute('aria-pressed',String(node.dataset.sample===id));
+   detail.replaceChildren(row(...views[id].slice(1)));
+   if(id==='today')detail.append(mk('p','tour-note','Назначить дедлайн · задачи без срока'));
+  };
+  for(const [id,[label]] of Object.entries(views)){
+   const tab=btn(label,()=>show(id));tab.dataset.sample=id;nav.append(tab);
+  }
+  box.append(nav,detail);show(step===1?'today':'categories');
+ }else if(step===3){
+  const add=$('#add').cloneNode(true);
+  add.removeAttribute('id');add.classList.add('tour-add');
+  add.setAttribute('aria-label','Показать пример: Новая задача');
+  add.setAttribute('aria-expanded','false');
+  add.setAttribute('aria-controls','tourSampleDetails');detail.id='tourSampleDetails';
+  const example=row('Сверить список покупок','green','Личное · 18:00');
+  const finish=btn('✓',()=>{
+   example.replaceWith(row('Сверить список покупок','done','Теперь в разделе «Готово»'));
+   detail.lastElementChild.setAttribute('tabindex','-1');detail.lastElementChild.focus();
+  },'check');
+  finish.setAttribute('aria-label','Отметить учебную задачу выполненной');
+  example.append(finish);
+  detail.append(mk('p','tour-note','Новая задача → название, категория, важность и дедлайн'),example);
+  detail.hidden=true;
+  add.onclick=()=>{detail.hidden=!detail.hidden;add.setAttribute('aria-expanded',String(!detail.hidden));};
+  box.append(add,detail,mk('p','tour-note','Попробуйте кнопку. Пример не сохранится в ваших задачах.'));
+ }else{
+  box.append(row('Сверить поставку','late','Срок прошёл'));
+ }
+ return box;
+}
 function renderTour(){
  const slide=slides[step];
  $('#tourStep').textContent='ЗНАКОМСТВО · '+(step+1)+' / '+slides.length;
@@ -211,7 +266,8 @@ function renderTour(){
   const item=mk('section','tour-priority');
   item.append(mk('strong','prio '+type,name),mk('p',null,desc));return item;
  });
- body.replaceChildren(...text,...priorities);
+ const sample=tourSample();
+ body.replaceChildren(...(sample?[sample]:[]),...text,...priorities);
  $('#welcomeTheme').hidden=step!==0;
  if(step===2){$('#tourCategories').append(controls);renderSettings();}
  else {$('#settingsCategories').append(controls);resetCategory();}
@@ -241,7 +297,7 @@ $('#tourTheme').onchange=async e=>{
  finally{el.disabled=false;}
 };
 $('#tourSkip').onclick=closeTour;
-function changeStep(next){step=next;$('#tourError').textContent='';renderTour();$('#tourTitle').setAttribute('tabindex','-1');$('#tourTitle').focus();}
+function changeStep(next){step=next;tour.scrollTop=0;$('#tourError').textContent='';renderTour();$('#tourTitle').setAttribute('tabindex','-1');$('#tourTitle').focus();}
 $('#tourBack').onclick=()=>{if(!loading&&step>0)changeStep(step-1);};
 $('#tourNext').onclick=()=>{if(loading)return;if(step===slides.length-1)void closeTour();else changeStep(step+1);};
 tour.addEventListener('cancel',e=>{e.preventDefault();void closeTour();});
@@ -251,4 +307,4 @@ $('#demo').hidden=!demo;
 if(tg?.initDataUnsafe?.start_param==='plan'||new URLSearchParams(location.search).get('startapp')==='plan')active='categories';
 $('#add').disabled=true;
 try{state=await call({action:'list'});$('#add').disabled=$('#settings').disabled=false;render();if(!state.tutorialDone)openTour();}
-catch(e){message(e.message,'error');for(const b of document.querySelectorAll('nav button'))b.disabled=true;}
+catch(e){message(e.message,'error');for(const b of document.querySelectorAll('#nav button'))b.disabled=true;}
