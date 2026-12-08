@@ -94,3 +94,19 @@
 .tour-priority .prio{font-size:12px;}
 #tourTitle:focus{outline:none;}
 #content>h2:not(:first-child){margin-top:24px;}
+
+/* These 9:16 scenes reserve the middle for the tasks and keep subjects at the ends. */
+:root[data-theme="race"] {--scene:url("./assets/pit-lane.webp");}
+:root[data-theme="wall"] {--scene:url("./assets/wall-street.webp");}
+:root[data-theme="mafia"] {--scene:url("./assets/mafia.webp");}
+:root:not([data-welcome]):is([data-theme="race"],[data-theme="wall"],[data-theme="mafia"]) .shell::before {
+ background-image:linear-gradient(180deg,#0002 0%,transparent 34%,transparent 75%,#0002 100%),var(--scene);
+ background-position:center center;
+ background-repeat:no-repeat;
+ background-size:100% 100%,cover;
+}
+@media (min-aspect-ratio:3/4) {
+ :root:not([data-welcome]):is([data-theme="race"],[data-theme="wall"],[data-theme="mafia"]) .shell::before {
+  background-size:100% 100%,auto 100%;
+ }
+}
