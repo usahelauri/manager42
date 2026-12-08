@@ -17,23 +17,33 @@ async function telegram(method,input){
 }
 export const api=Object.fromEntries([...methods].map(m=>[m,input=>telegram(m,input)]));
 
+function downloadError(detail,source){
+ return Object.assign(new Error('Telegram voice download failed'),{detail,status:source?.status,error_code:source?.error_code});
+}
 export async function downloadVoice(id,limit){
- if(typeof id!=='string'||!id||id.length>512)throw new Error('invalid voice id');
- const meta=await api.getFile({file_id:id});
+ if(typeof id!=='string'||!id||id.length>512)throw downloadError('идентификатор записи');
+ let meta;
+ try{meta=await api.getFile({file_id:id});}catch(e){throw downloadError('получение файла',e);}
  const path=meta?.file_path;
- if(typeof path!=='string'||!path||!/^[A-Za-z0-9_.\/-]+$/.test(path)||path.split('/').some(s=>!s||s==='.'||s==='..')||meta.file_size>limit)throw new Error('invalid audio path');
- const res=await fetch('https://api.telegram.org/file/bot'+env.OLEG_BOT_TOKEN+'/'+path,{redirect:'error',signal:AbortSignal.timeout(12000)});
- if(!res.ok||!res.body||Number(res.headers.get('Content-Length'))>limit)throw Object.assign(new Error('download failed'),{status:res.status});
- const reader=res.body.getReader(), chunks=[];let bytes=0;
- try{
-  for(;;){
-   const {value,done}=await reader.read();if(done)break;
-   bytes+=value.length;
-   if(bytes>limit)throw new Error('audio too large');
-   chunks.push(value);
-  }
- }finally{await reader.cancel().catch(()=>{});}
- const buffer=new Uint8Array(bytes);let offset=0;
- for(const c of chunks){buffer.set(c,offset);offset+=c.length;}
- return buffer;
+ if(typeof path!=='string'||!path||path.length>450||meta.file_size>limit)throw downloadError('адрес файла');
+ const parts=path.replace(/^\//,'').split('/');
+ if(parts.some(s=>!s||s==='.'||s==='..'||/[\\\u0000-\u001f]/.test(s)))throw downloadError('путь файла');
+ const root='https://api.telegram.org';
+ let url=new URL('/file/bot'+env.OLEG_BOT_TOKEN+'/'+parts.map(encodeURIComponent).join('/'),root);
+ let res;
+ for(let redirects=0;redirects<=2;redirects++){
+  try{res=await fetch(url.toString(),{method:'GET',redirect:'manual',signal:AbortSignal.timeout(12000)});}
+  catch(e){throw downloadError(e?.name==='TimeoutError'?'Telegram не ответил вовремя':'соединение для скачивания');}
+  if(res.status<300||res.status>=400)break;
+  const loc=res.headers.get('Location');
+  if(!loc)throw downloadError('переадресация без адреса',res);
+  const next=new URL(loc,url);
+  if(next.origin!==root||next.username||next.password||!next.pathname.startsWith('/file/'))throw downloadError('внешняя переадресация',res);
+  url=next;
+ }
+ if(!res.ok||Number(res.headers.get('Content-Length'))>limit)throw downloadError('ответ при скачивании',res);
+ let bytes;
+ try{bytes=await res.arrayBuffer();}catch{throw downloadError('чтение файла');}
+ if(!bytes.byteLength||bytes.byteLength>limit)throw downloadError('размер файла');
+ return new Uint8Array(bytes);
 }

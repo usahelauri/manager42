@@ -88,7 +88,7 @@ export async function handleVoice(m,env){
   stage='распознавание в Cloudflare';
   text=await transcribe(env.AI,bytes);
  }catch(e){
-  await say(user,'Не удалось расшифровать голосовое. Попробуйте ещё раз или отправьте задачу текстом.'+(user===OWNER?' Этап: '+stage+errorCode(e)+'.':''));
+  await say(user,'Не удалось расшифровать голосовое. Попробуйте ещё раз или отправьте задачу текстом.'+(user===OWNER?' Этап: '+stage+(e?.detail?' · '+e.detail:'')+errorCode(e)+'.':''));
   return 'failed';
  }
  if(!text)return say(user,'В записи не разобрал слова. Говорите ближе к микрофону или отправьте задачу текстом.');
