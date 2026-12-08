@@ -4,7 +4,7 @@ export const BOT_USERNAME='OlegPitlaneTasksBot';
 export const APP_NAME='';
 export function accounts(value=env.OLEG_GUEST_IDS){
  const guests=String(value??'').split(/[\s,]+/u).filter(s=>/^\d{1,16}$/u.test(s)).map(Number).filter(x=>Number.isSafeInteger(x)&&x>0&&x!==OWNER);
- return OWNER?[OWNER,...[...new Set(guests)].slice(0,3)]:[];
+ return OWNER?[OWNER,...[...new Set(guests)].slice(0,4)]:[];
 }
 export const allowed=id=>Number.isSafeInteger(id)&&accounts().includes(id);
 export function appLink(plan=false){
