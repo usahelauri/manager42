@@ -1,12 +1,12 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {infer,local,parseLocal,taskFields,newTask,complete,nextDue,reminder,quiet,today,upcomingDays,sortCategory,changePreference,profileState,InputError} from '../tgcloud/lib/core.js';
+import {cats,infer,local,parseLocal,taskFields,newTask,complete,nextDue,reminder,quiet,today,upcomingDays,sortCategory,changePreference,profileState,InputError} from '../tgcloud/lib/core.js';
 const time=parseLocal;
 const base={title:'Прайс',category:'market',priority:'red',repeat:'none',due:'2026-12-15T16:00'};
 const make=(o={})=>newTask(taskFields({...base,...o}),'7',time('2026-12-07T10:00'));
 test('Russian quick capture proposes category, level and Moscow deadline',()=>{
  const f=infer('Маркетные, очень важно, к пятнице обновить прайс',time('2026-12-08T15:00'));
- assert.deepEqual(f,{title:'к пятнице обновить прайс',category:'market',priority:'red',repeat:'none',due:time('2026-12-11T23:59')});
+ assert.deepEqual(f,{title:'обновить прайс',category:'market',priority:'red',repeat:'none',due:time('2026-12-11T23:59')});
  assert.equal(infer('дизайн, паникёры, макет завтра в 09:30',time('2026-12-08T15:00')).priority,'yellow');
  assert.equal(local(infer('дизайн, макет завтра в 09:30',time('2026-12-08T15:00')).due),'2026-12-09T09:30');
  assert.equal(infer('позвонить маме').due,null);
@@ -92,4 +92,23 @@ test('Russian deadlines separate dotted clock times from dates, including both r
  assert.throws(()=>infer('Сдать отчет до понедельника 25.00',now),/Проверьте время/);
  assert.throws(()=>infer('Сдать отчет 14 декабря в 21:00 или 22:30',now),/одно время/);
  assert.throws(()=>infer('Столярные задачи до 14 декабря 21.00',now),/напишите, что нужно сделать/);
+});
+test('draft titles remove detached category and due fields without removing meaningful dates',()=>{
+ const now=time('2026-12-08T23:13');
+ for(const suffix of ['до 14 декабря 21.00','до понедельника 21.00.']){
+  const item=infer('Столярные задачи сделать анализ конкурентов по ценам '+suffix,now);
+  assert.equal(item.title,'сделать анализ конкурентов по ценам');
+  assert.equal(item.category,'steel');
+  assert.equal(local(item.due),'2026-12-14T21:00');
+ }
+ assert.equal(infer('К пятнице обновить прайс',now).title,'обновить прайс');
+ assert.equal(infer('Позвонить завтра в 15:00 Маше',now).title,'Позвонить Маше');
+ const meaningful=infer('Сверить отчёт за 14 декабря до 15 декабря в 09:30',now);
+ assert.equal(meaningful.title,'Сверить отчёт за 14 декабря');assert.equal(local(meaningful.due),'2026-12-15T09:30');
+ assert.equal(infer('Сверить отчёт за 14 декабря',now).due,null);
+ assert.equal(infer('Сверить отчёт за 14 декабря',now).title,'Сверить отчёт за 14 декабря');
+ const custom=infer('Категория Поставщики: позвонить Мише через час',now,{...cats,extra:'Поставщики'});
+ assert.equal(custom.category,'extra');assert.equal(custom.title,'позвонить Мише');
+ assert.equal(infer('Дизайн нового меню',now).title,'Дизайн нового меню');
+ assert.equal(infer('Распечатать макет',now).title,'Распечатать макет');
 });

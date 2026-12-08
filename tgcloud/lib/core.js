@@ -68,14 +68,18 @@ const weekForms=[
 const relativeWords={один:1,одну:1,час:1,два:2,две:2,три:3,четыре:4,пять:5,шесть:6,семь:7,восемь:8,девять:9,десять:10};
 const span=(m)=>[m.index,m.index+m[0].length];
 const stripSpans=(s,segs)=>{const a=s.split('');for(const [from,to] of segs)for(let i=from;i<to;i++)a[i]=' ';return a.join('');};
+function mentionedDate(s,m){
+ return /(?:^|[^\p{L}])(?:за|от|версия|номер|рождения|по\s+состоянию\s+на)\s*$/u.test(s.slice(0,m.index));
+}
 function scheduleParts(s,now){
- const monthMatches=[...s.matchAll(dateName)], abs=[...s.matchAll(/\b(20\d{2})-(\d{2})-(\d{2})(?=$|[^\d])/gu)];
+ const monthMatches=[...s.matchAll(dateName)].filter(m=>!mentionedDate(s,m)), abs=[...s.matchAll(/\b(20\d{2})-(\d{2})-(\d{2})(?=$|[^\d])/gu)].filter(m=>!mentionedDate(s,m));
  const days=[...s.matchAll(/(?:^|[^\p{L}])(послезавтра|завтра|сегодня)(?=$|[^\p{L}])/gu)];
- const wds=weekForms.map((p,i)=>[p.exec(s),i]).filter(([m])=>m);
+ const wds=weekForms.map((p,i)=>[p.exec(s),i]).filter(([m])=>m&&!mentionedDate(s,m));
  const seenDates=[...monthMatches,...abs,...days,...wds.map(([m])=>m)];
  const paired=[...s.matchAll(/(?<![\p{L}\d.\/])(\d{1,3})([.\/])(\d{1,3})(?:([.\/])(20\d{2}|\d{2})(?!\d))?(?![\p{L}\d/]|\.\d)/gu)];
  const datePairs=[], dottedClocks=[];
  for(const m of paired){
+  if(mentionedDate(s,m))continue;
   const [,a,sep,b,ySep]=m;
   const prefix=s.slice(Math.max(0,m.index-12),m.index);
   const timeLead=/(?:^|[^\p{L}])в\s*$/u.test(prefix);
@@ -133,6 +137,60 @@ function scheduleParts(s,now){
  const matched=[...abs,...monthMatches,...datePairs,...rawTimes.map(x=>x.m),...days,...wds.map(([m])=>m),...(r?[r]:[])];
  return {date,at,hasTime:times.size>0,rel,matched:matched.map(span)};
 }
+const boundaryPunct=/^[\s,;:.!?—–-]+/u;
+function categoryPrefix(s,categories){
+ const intro=/^\s*(?:(категория|раздел)\s*[:—-]?\s+|(в)\s+)?/u.exec(s);
+ const offset=intro[0].length;
+ const candidates=Object.entries(categories).map(([id,name])=>[id,normalized(name)]);
+ for(const [id,name] of [['steel','столярные'],['shots','шотские'],['market','маркетные']])if(Object.hasOwn(categories,id))candidates.push([id,name]);
+ candidates.sort((a,b)=>b[1].length-a[1].length);
+ for(const [id,name] of candidates){
+  if(!s.startsWith(name,offset))continue;
+  const end=offset+name.length, rest=s.slice(end);
+  if(rest&&!/^[\s,;:.!?—–-]/u.test(rest))continue;
+  const punctuation=/^\s*[,;:.!?—–-]/u.test(rest);
+  // "Дизайн нового меню" and "Работа над меню" are titles, not explicit category prefixes.
+  if(!intro[1]&&!intro[2]&&!punctuation&&/^(?:дизайн|работа|досуг)$/u.test(name)&&
+     rest&&!/^\s+(?:разработать|сделать|проверить|заказать|отправить|купить|подготовить|начать|закончить|обновить|позвонить|написать|надо|нужно)(?=$|[^\p{L}])/u.test(rest))continue;
+  return {id,end:end+(boundaryPunct.exec(rest)?.[0].length??0)};
+ }
+ return null;
+}
+function scheduleTitleSpans(s,matches){
+ const combined=[];
+ for(const m of matches){
+  const [a,b]=m;
+  const gapBefore=/^\s+/u.exec(s.slice(a,b))?.[0].length??0;
+  const start=a+gapBefore;
+  if(start>=b)continue;
+  const last=combined.at(-1), gap=last?s.slice(last[1],start):'';
+  if(last&&(start<=last[1]||/^(?:[\s,;—–-]|(?:в|во|к|до)\s+)*$/u.test(gap)))last[1]=Math.max(last[1],b);
+  else combined.push([start,b]);
+ }
+ return combined.flatMap(([a,b])=>{
+  const left=s.slice(0,a), right=s.slice(b);
+  // A date in the period or subject of the work is not disposable title text.
+  if(/(?:^|[^\p{L}])(?:за|от|с|по|версия|номер|рождения)\s*$/u.test(left))return [];
+  const lead=/(?:^|[^\p{L}])((?:дедлайн|срок)\s*[:—–-]?\s*(?:(?:до|к|в|на)\s+)?|(?:до|к|в|во|на|кажд\p{L}*)\s+)$/u.exec(left);
+  const anchor=/^(?:сегодня|завтра|послезавтра|через\s)/u.test(s.slice(a,b));
+  const trailing=/^[\s,;:.!?—–-]*$/u.test(right);
+  const leading=/^[\s,;:.!?—–-]*$/u.test(left);
+  if(!lead&&!anchor&&!trailing&&!leading)return [];
+  return [[lead?a-lead[1].length:a,trailing?s.length:b]];
+ });
+}
+function draftTitle(original,s,metadata,matched,hasSchedule){
+ const removable=metadata?[[0,metadata.end]]:[];
+ // The ranges come from the normalized string. Case folds that expand Unicode are rare;
+ // preserve the original text rather than cut the wrong characters.
+ if(original.length!==s.length)return original.trim();
+ if(hasSchedule)removable.push(...scheduleTitleSpans(s,[...matched].sort((a,b)=>a[0]-b[0]||a[1]-b[1])));
+ let result=stripSpans(original,removable).trim();
+ if(removable.length)result=result.replace(boundaryPunct,'').replace(/[\s,;:—–-]+$/u,'');
+ return result
+  .replace(/^(?:(?:марлины|паник[её]ры|стартроны|очень важно|срочно|важно)\s*[,;:.—–-]+\s*)+/iu,'')
+  .replace(/\s{2,}/gu,' ').replace(/\s+([,.;:!?])/gu,'$1').trim();
+}
 export function infer(input,now=Date.now(),categories=cats) {
  let title=typeof input==='string'?input.trim():'';
  if(!title)throw new InputError('Напишите, что нужно сделать.');
@@ -144,14 +202,11 @@ export function infer(input,now=Date.now(),categories=cats) {
  ['market',/маркетн|прайс|пюре|сироп|кордиал/iu],
  ['steel',/столярн|нержав|металлоконструк/iu],
  ['design',/дизайн|слайд|инфографик|логотип|макет/iu]];
- const first=/^([^,;:]+)[,;:]\s*/u.exec(title);
- const label=normalized((first?.[1]??title).trim()).replace(/^категория\s*[—-]?\s*/u,'');
- const named=Object.entries(categories).find(([,v])=>normalized(v)===label);
- if(named)title=first?title.slice(first[0].length).trim():'';
+ const metadata=categoryPrefix(s,categories);
  const work=/(?:работ[аеуы]|офис|смен[ау]|проект|коллег)/iu.test(s);
  const leisure=/(?:досуг|кино|прогулк|отдых|сходить в парк)/iu.test(s);
  const inferred=bins.find(([,p])=>p.test(s))?.[0];
- const category=named?.[0]??(inferred&&Object.hasOwn(categories,inferred)?inferred:
+ const category=metadata?.id??(inferred&&Object.hasOwn(categories,inferred)?inferred:
   leisure&&Object.hasOwn(categories,'leisure')?'leisure':
   (inferred||work)&&Object.hasOwn(categories,'work')?'work':'personal');
  const priority=/стартрон|очень важ|срочн|катастроф|критич/iu.test(s)?'red':/паникер|важн|особого вниман/iu.test(s)?'yellow':'green';
@@ -170,15 +225,14 @@ export function infer(input,now=Date.now(),categories=cats) {
  }
  if(!due&&repeat!=='none')throw new InputError('Для повторяющейся задачи укажите время или дату первого срока.');
  if(!due&&hasTime)throw new InputError('К этому времени нужен день. Напишите, например, «сегодня в 15:30».');
- // Remove explicit comma-delimited metadata at the beginning, preserving the requested action.
- title=title.replace(/^(?:(?:категория\s*[:—-]?\s*)?(?:личное|шотские(?: задачи)?|маркетные(?: задачи)?|столярные(?: задачи)?|дизайн|марлины|паник[её]ры|стартроны|очень важно|срочно|важно)\s*[,;:]\s*)+/iu,'').trim();
+ title=draftTitle(title,s,metadata,matched,Boolean(due));
  let content=stripSpans(s,matched)
   .replace(/^\s*(?:категория\s*[:—-]?\s*)?/u,'');
  const catName=normalized(categories[category]??'');
  if(catName&&content.startsWith(catName)&&!/^\p{L}/u.test(content.slice(catName.length)))content=content.slice(catName.length);
  content=content
   .split(/[^\p{L}\p{N}]+/u).filter(w=>w&&!/^(?:в|к|на|до|за|по|сегодня|завтра|послезавтра|личное|работа|досуг|марлины|паникеры|стартроны|важно|очень|срочно|дедлайн|кажд[а-я]*|ежедневно|будням|понедельник|вторник|среду|четверг|пятницу|субботу|воскресенье)$/iu.test(w)).join(' ');
- if(!content&&!/\p{Extended_Pictographic}/u.test(title))throw new InputError('Кроме срока и категории напишите, что нужно сделать.');
+ if(!/[\p{L}\p{N}\p{Extended_Pictographic}]/u.test(title)||(!content&&!/\p{Extended_Pictographic}/u.test(title)))throw new InputError('Кроме срока и категории напишите, что нужно сделать.');
  if(title.length>300)throw new InputError('Сократите название задачи до 300 знаков.');
  return {title,category,priority,repeat,due};
 }

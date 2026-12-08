@@ -215,7 +215,7 @@ test('Telegram rejects incomplete and invalid capture, formats a genuine draft, 
   assert.deepEqual((await app({action:'list'},ctx)).items,[]);
   await msg(40,'Личное, сравнить A < B & C > D завтра в 15:30');
   assert.equal(sent.at(-1).parse_mode,'HTML');
-  assert.match(sent.at(-1).text,/<b>Проверьте перед сохранением.<\/b>\n\n\n<i>Задача: .*A &lt; B &amp; C &gt; D завтра в 15:30/);
+  assert.match(sent.at(-1).text,/<b>Проверьте перед сохранением.<\/b>\n\n\n<i>Задача: .*A &lt; B &amp; C &gt; D\nКатегория/);
   await click('confirm:40');await click('confirm:40');
   assert.equal((await app({action:'list'},ctx)).items.length,1);
  }finally{Date.now=old;}
@@ -268,7 +268,7 @@ test('both reported deadlines become identical voice or text drafts without auto
   assert.equal(sent.length,2);
   assert.match(sent[0].text,/Расшифровка:.*понедельника 21.00/);
   for(const reply of sent){
-   assert.match(reply.text,/Категория: Столярные задачи/);
+   assert.match(reply.text,/Задача: сделать анализ конкурентов по ценам\nКатегория: Столярные задачи/);
    assert.match(reply.text,/Срок: 14\.12\.2026 в 21:00/);
    assert.equal(reply.reply_markup.inline_keyboard[0][0].text,'Подтвердить');
   }
