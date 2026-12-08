@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 84">
+ <defs>
+  <linearGradient id="body" x2="0" y2="1" gradientUnits="objectBoundingBox"><stop stop-color="#ffac59"/><stop offset=".42" stop-color="#ff7836"/><stop offset="1" stop-color="#b83d0d"/></linearGradient>
+  <linearGradient id="tire" x2="0" y2="1" gradientUnits="objectBoundingBox"><stop stop-color="#41464c"/><stop offset="1" stop-color="#101215"/></linearGradient>
+ </defs>
+ <g fill="url(#tire)" stroke="#626873">
+  <rect x="28" y="2" width="56" height="23" rx="6"/><rect x="28" y="59" width="56" height="23" rx="6"/>
+  <rect x="318" y="4" width="49" height="21" rx="5"/><rect x="318" y="59" width="49" height="21" rx="5"/>
+ </g>
+ <path d="M37 9h38m-38 6h38m-38 51h38m-38 7h38M325 11h34m-34 7h34m-34 48h34m-34 7h34" stroke="#828892" stroke-opacity=".46"/>
+ <path d="M13 18H42V30H90L112 16H276L304 29H347L368 17H385V67H368L347 55H306L276 68H112L90 54H42V66H13Z" fill="url(#body)" stroke="#ffba7d" stroke-width="2"/>
+ <path d="M56 34h36l22-11h161l23 11h61v16h-61l-23 11H114L92 50H56Z" fill="#17181a" stroke="#ffb57d" stroke-width="1.25"/>
+ <path d="M19 26v32m7-30v28m352-28v28m-7-25v22" stroke="#592512" stroke-width="3"/>
+ <path d="M97 31l14-7m-14 29 14 7m167-36 14 7m-14 29 14-7" stroke="#f98942" stroke-width="2"/>
+</svg>

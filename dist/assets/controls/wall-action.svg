@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 84">
+ <defs><linearGradient id="plate" x2="0" y2="1" gradientUnits="objectBoundingBox"><stop stop-color="#376353"/><stop offset="1" stop-color="#0e261c"/></linearGradient><linearGradient id="gold" x2="0" y2="1" gradientUnits="objectBoundingBox"><stop stop-color="#ffdf91"/><stop offset="1" stop-color="#cd9346"/></linearGradient></defs>
+ <path d="M3 63L21 23H265L294 12L333 26L358 5L357 2L397 2L397 44L380 33L335 78L292 57L271 80H3Z" fill="url(#plate)" stroke="#d2a864" stroke-width="2"/>
+ <path d="M24 59L51 48L78 62L108 38L143 55L178 31L214 45L249 24" fill="none" stroke="#8ab792" stroke-opacity=".32" stroke-width="2"/>
+ <path d="M264 63l29-28 41 18 42-38-11-9h29v28l-9-9-49 47-42-20-26 24Z" fill="url(#gold)"/>
+ <path d="M26 30H241V68H10Z" fill="#101e16" opacity=".85"/>
+</svg>

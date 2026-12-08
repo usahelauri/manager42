@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 84">
+ <defs><linearGradient id="steel" x2="0" y2="1" gradientUnits="objectBoundingBox"><stop stop-color="#715248"/><stop offset=".34" stop-color="#392722"/><stop offset="1" stop-color="#201512"/></linearGradient><linearGradient id="grip" x2="0" y2="1" gradientUnits="objectBoundingBox"><stop stop-color="#51322c"/><stop offset="1" stop-color="#2a1817"/></linearGradient></defs>
+ <path d="M42 8H345Q370 8 372 27V39L394 69Q399 80 385 82H343L320 55H300L282 63H246L232 50H42L27 43H6V15H27Z" fill="url(#steel)" stroke="#c59e70" stroke-width="2"/>
+ <path d="M320 46h37l28 32h-41Z" fill="url(#grip)" stroke="#ad8053" stroke-width="1.5"/>
+ <path d="M52 17h257v26H41v-21Z" fill="#271915"/>
+ <path d="M18 18v22m14-20v17M334 54l23 20m-16-20 23 20m-16-20 23 20" fill="none" stroke="#c59e70" stroke-opacity=".55" stroke-width="1.5"/>
+ <path d="M308 20h35q15 0 15 11t-15 11h-35Z" fill="#664539" stroke="#a98158"/>
+ <path d="M251 50h29l8-5h12l-18 17h-38Z" fill="#231613" opacity=".9"/>
+</svg>
