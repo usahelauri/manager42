@@ -21,12 +21,7 @@ export async function transcribe(ai,bytes){
  if(!(a.length>0&&a.length<=cap))throw new Error('audio bounds');
  let binary='';
  for(let i=0;i<a.length;i+=16384)binary+=String.fromCharCode(...a.subarray(i,i+16384));
- let result;
- try{result=await ai.run('@cf/openai/whisper-large-v3-turbo',{audio:btoa(binary),task:'transcribe'});}
- catch(first){
-  if(a.length>256*1024)throw first;
-  result=await ai.run('@cf/openai/whisper',{audio:Array.from(a)});
- }
+ const result=await ai.run('@cf/openai/whisper-large-v3-turbo',{audio:btoa(binary),task:'transcribe',language:'ru'});
  return typeof result?.text==='string'?result.text.trim().slice(0,1200):'';
 }
 async function announceGuest(user){
@@ -44,6 +39,7 @@ async function announceGuest(user){
 export async function launchVoice(owner,ai){
  if(owner!==OWNER||!ai)return;
  if(!(await voiceState(OWNER,{type:'status'})).tested)return say(owner,'Сначала пришлите голосовое, чтобы проверить расшифровку. Задачу подтверждать не нужно.');
+ await voiceState(OWNER,{type:'launch'});
  const guests=accounts().filter(u=>u!==OWNER);
  const results=await Promise.allSettled(guests.map(announceGuest));
  const count=name=>results.filter(r=>r.status==='fulfilled'&&r.value===name).length;
@@ -72,7 +68,7 @@ export async function handleVoice(m,env){
  if(!file)return;
  if(!env.AI)return say(user,'Расшифровка пока недоступна. Отправьте задачу текстом.');
  if(user!==OWNER&&!(await voiceState(user,{type:'status'})).announced){
-  if(!(await voiceState(OWNER,{type:'status'})).tested)return say(user,'Голосовые пока проверяются. Отправьте задачу текстом.');
+  if(!(await voiceState(OWNER,{type:'status'})).live)return say(user,'Голосовые пока проверяются. Отправьте задачу текстом.');
   if(await announceGuest(user)==='sent')return say(user,'Чтобы я расшифровал запись после уведомления, отправьте её ещё раз.');
   return;
  }
@@ -91,8 +87,8 @@ export async function handleVoice(m,env){
   await say(user,'Не удалось расшифровать голосовое. Попробуйте ещё раз или отправьте задачу текстом.'+(user===OWNER?' Этап: '+stage+(e?.detail?' · '+e.detail:'')+errorCode(e)+'.':''));
   return 'failed';
  }
- if(!text)return say(user,'В записи не разобрал слова. Говорите ближе к микрофону или отправьте задачу текстом.');
- await message({...m,text:spokenTime(text),voice:undefined,audio:undefined,document:undefined},{transcript:text});
+ if(!text||!/[А-ЯЁа-яё]{2}/u.test(text))return say(user,'В записи не разобрал слова по-русски. Говорите ближе к микрофону или отправьте задачу текстом.');
+ await message({...m,text:spokenTime(text).replace(/^(личное|работа|досуг|шотские задачи|маркетные задачи|столярные задачи|дизайн)[.!]\s+/iu,'$1, '),voice:undefined,audio:undefined,document:undefined},{transcript:text});
  if(user===OWNER)await voiceState(user,{type:'tested'});
  return 'ok';
 }

@@ -8,13 +8,14 @@ export class OlegState extends DurableObject {
    const input=await request.json();
    const value=await this.ctx.storage.transaction(async txn=>{
     const state=(await txn.get('voice'))??{};
-    if(input.type==='status')return {announced:state.announce==='sent',tested:!!state.tested};
+    if(input.type==='status')return {announced:state.announce==='sent',tested:!!state.tested,live:!!state.live};
     if(input.type==='reserveAnnouncement'){
      if(state.announce)return false;
      state.announce='pending';
     }else if(input.type==='announcementRelease')delete state.announce;
     else if(input.type==='announcementSent')state.announce='sent';
     else if(input.type==='tested')state.tested=true;
+    else if(input.type==='launch')state.live=true;
     else if(input.type==='claim'){
      const day=new Date(Date.now()+3*3600000).toISOString().slice(0,10);
      if(state.day!==day){state.day=day;state.ids=[];}
