@@ -257,3 +257,21 @@ test('Telegram always offers the app and preserves the confirmation buttons only
  assert.deepEqual(buttons(sent.at(-1)),['Открыть задачи']);
  assert.deepEqual(buttons(edited.at(-1)),['Открыть задачи']);
 });
+test('both reported deadlines become identical voice or text drafts without auto-saving',async()=>{
+ reset();const old=Date.now;
+ try{
+  Date.now=()=>parseLocal('2026-12-08T22:59');
+  const prefix='Столярные задачи сделать анализ конкурентов по ценам ';
+  const spoken=prefix+'до понедельника 21.00.';
+  await message({chat,from:{id:owner},message_id:503,text:spoken},{transcript:spoken});
+  await message({chat,from:{id:owner},message_id:504,text:prefix+'до 14 декабря 21.00'});
+  assert.equal(sent.length,2);
+  assert.match(sent[0].text,/Расшифровка:.*понедельника 21.00/);
+  for(const reply of sent){
+   assert.match(reply.text,/Категория: Столярные задачи/);
+   assert.match(reply.text,/Срок: 14\.12\.2026 в 21:00/);
+   assert.equal(reply.reply_markup.inline_keyboard[0][0].text,'Подтвердить');
+  }
+  assert.equal((await app({action:'list'},ctx)).items.length,0);
+ }finally{Date.now=old;}
+});

@@ -75,3 +75,21 @@ test('upcoming buckets use three Moscow calendar days and re-bucket a moved dead
  assert.deepEqual(get(now),[['2026-12-08',['tomorrow','soon']],['2026-12-09',[]],['2026-12-10',['later']]]);
  assert.deepEqual(get(time('2026-12-09T00:01')), [['2026-12-09',[]],['2026-12-10',['later']],['2026-12-11',['far']]]);
 });
+test('Russian deadlines separate dotted clock times from dates, including both real voice drafts',()=>{
+ const now=time('2026-12-08T22:59');
+ const base='Столярные задачи сделать анализ конкурентов по ценам ';
+ for(const suffix of ['до понедельника 21.00','до 14 декабря 21.00','до четырнадцатого декабря в девять вечера','до 14/12/2026 21.00','14.12.2026 в 21','2026-12-14T21:00','до 14 декабря 21ч00']){
+  const f=infer(base+suffix,now);
+  assert.equal(local(f.due),'2026-12-14T21:00',suffix);
+  assert.equal(f.category,'steel');
+ }
+ assert.equal(local(infer('Проверить цены до 14 декабря в 09.05',now).due),'2026-12-14T09:05');
+ assert.equal(local(infer('Проверить цены до 14.12',now).due),'2026-12-14T23:59');
+ assert.equal(local(infer('Проверить цены через два дня',now).due),'2026-12-10T22:59');
+ assert.equal(local(infer('Проверить цены в среду 21.30',now).due),'2026-12-09T21:30');
+ assert.equal(local(infer('Проверить цены до 3 января',now).due),'2027-01-03T23:59');
+ assert.throws(()=>infer('Сдать отчет 31 февраля 21.00',now),/Такой даты нет/);
+ assert.throws(()=>infer('Сдать отчет до понедельника 25.00',now),/Проверьте время/);
+ assert.throws(()=>infer('Сдать отчет 14 декабря в 21:00 или 22:30',now),/одно время/);
+ assert.throws(()=>infer('Столярные задачи до 14 декабря 21.00',now),/напишите, что нужно сделать/);
+});

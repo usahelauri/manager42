@@ -56,6 +56,83 @@ export function taskFields(x,categories=cats) {
  if(x.repeat!=='none'&&!due) throw new InputError('Для повтора укажите дату и время.');
  return {title,category:x.category,priority:x.priority,repeat:x.repeat,due};
 }
+const months=['января','февраля','марта','апреля','мая','июня','июля','августа','сентября','октября','ноября','декабря'];
+const ordinals=['первого','второго','третьего','четвертого','пятого','шестого','седьмого','восьмого','девятого','десятого','одиннадцатого','двенадцатого','тринадцатого','четырнадцатого','пятнадцатого','шестнадцатого','семнадцатого','восемнадцатого','девятнадцатого','двадцатого',...['первого','второго','третьего','четвертого','пятого','шестого','седьмого','восьмого','девятого'].map(x=>'двадцать '+x),'тридцатого','тридцать первого'];
+const dateName=new RegExp('(?:^|[^\\p{L}\\d])('+[...ordinals].sort((a,b)=>b.length-a.length).join('|')+'|\\d{1,2})(?:-го)?\\s+('+months.join('|')+')(?:\\s+(20\\d{2})(?:\\s+года)?)?(?=$|[^\\p{L}\\d])','gu');
+const weekForms=[
+ /(?:^|[^\p{L}])воскресень(?:е|я|ю)(?=$|[^\p{L}])/u,/(?:^|[^\p{L}])понедельник(?:а|у)?(?=$|[^\p{L}])/u,
+ /(?:^|[^\p{L}])вторник(?:а|у)?(?=$|[^\p{L}])/u,/(?:^|[^\p{L}])сред[ауые](?=$|[^\p{L}])/u,
+ /(?:^|[^\p{L}])четверг(?:а|у)?(?=$|[^\p{L}])/u,/(?:^|[^\p{L}])пятниц[ауые](?=$|[^\p{L}])/u,
+ /(?:^|[^\p{L}])суббот[ауые](?=$|[^\p{L}])/u
+];
+const relativeWords={один:1,одну:1,час:1,два:2,две:2,три:3,четыре:4,пять:5,шесть:6,семь:7,восемь:8,девять:9,десять:10};
+const span=(m)=>[m.index,m.index+m[0].length];
+const stripSpans=(s,segs)=>{const a=s.split('');for(const [from,to] of segs)for(let i=from;i<to;i++)a[i]=' ';return a.join('');};
+function scheduleParts(s,now){
+ const monthMatches=[...s.matchAll(dateName)], abs=[...s.matchAll(/\b(20\d{2})-(\d{2})-(\d{2})(?=$|[^\d])/gu)];
+ const days=[...s.matchAll(/(?:^|[^\p{L}])(послезавтра|завтра|сегодня)(?=$|[^\p{L}])/gu)];
+ const wds=weekForms.map((p,i)=>[p.exec(s),i]).filter(([m])=>m);
+ const seenDates=[...monthMatches,...abs,...days,...wds.map(([m])=>m)];
+ const paired=[...s.matchAll(/(?<![\p{L}\d.\/])(\d{1,3})([.\/])(\d{1,3})(?:([.\/])(20\d{2}|\d{2})(?!\d))?(?![\p{L}\d/]|\.\d)/gu)];
+ const datePairs=[], dottedClocks=[];
+ for(const m of paired){
+  const [,a,sep,b,ySep]=m;
+  const prefix=s.slice(Math.max(0,m.index-12),m.index);
+  const timeLead=/(?:^|[^\p{L}])в\s*$/u.test(prefix);
+  const dateBefore=[...seenDates,...datePairs].some(d=>d.index+d[0].length<=m.index);
+  const hardDateBefore=[...monthMatches,...abs,...datePairs].some(d=>d.index+d[0].length<=m.index);
+  const anchored=seenDates.length>0||datePairs.length>0;
+  const resemblesClock=sep==='.'&&!ySep&&b.length===2&&(
+   +b===0||(+b>12&&+b<=59&&+a<=23)||(hardDateBefore&&+a<=23)||
+   (anchored&&timeLead)|| (dateBefore&&+a<=24&&+b>31)
+  );
+  (resemblesClock?dottedClocks:datePairs).push(m);
+ }
+ const rawTimes=[...s.matchAll(/(?<![\p{L}\d])(?:[тt](?=\d))?(\d{1,3}):(\d{1,3})(?![\d:])/giu)].map(m=>({m,h:m[1],min:m[2]}));
+ // ISO 8601 stamps have the T adjacent to the date's last digit.
+ for(const m of s.matchAll(/(?<=\d)[тt](\d{1,3}):(\d{1,3})(?![\d:])/giu))rawTimes.push({m,h:m[1],min:m[2]});
+ for(const m of s.matchAll(/(?<![\p{L}\d])(\d{1,2})\s*ч(?:аса|асов|ас)?\s*(\d{2})(?:\s*минут\p{L}*)?(?![\p{L}\d])/gu))rawTimes.push({m,h:m[1],min:m[2]});
+ const hours={час:1,...relativeWords,одиннадцать:11,двенадцать:12};
+ for(const m of s.matchAll(/(?<!\p{L})в\s+(\d{1,2}|час|один|два|две|три|четыре|пять|шесть|семь|восемь|девять|десять|одиннадцать|двенадцать)(?:\s+час(?:а|ов)?)?\s+(утра|дня|вечера|ночи)(?!\p{L})/gu)){
+  let h=hours[m[1]]??Number(m[1]);
+  if(h<1||h>12)throw new InputError('Проверьте время и часть дня.');
+  if(m[2]==='дня'||m[2]==='вечера')h=h%12+12;
+  if(m[2]==='ночи'&&h===12)h=0;
+  rawTimes.push({m,h:String(h),min:'00'});
+ }
+ for(const m of dottedClocks)rawTimes.push({m,h:m[1],min:m[3]});
+ if(!rawTimes.length&&(seenDates.length||datePairs.length)){
+  const m=/(?<!\p{L})(?:в|к|до)\s+(\d{1,3})(?:\s*ч(?:ас(?:а|ов)?)?)?(?=\s*(?:[,.!?;]|$))(?![\d./:])/u.exec(s);
+  if(m)rawTimes.push({m,h:m[1],min:'00'});
+ }
+ if(rawTimes.some(({h,min})=>h.length>2||+h>23||min.length!==2||+min>59))
+  throw new InputError('Проверьте время. Напишите, например, «завтра в 15:30».');
+ const pad=v=>String(v).padStart(2,'0'), times=new Set(rawTimes.map(({h,min})=>pad(h)+':'+min));
+ if(times.size>1)throw new InputError('Укажите одно время для дедлайна.');
+ const at=times.values().next().value??'23:59', localNow=local(now);
+ const makeDate=(y,m,d)=>{
+  const year=y?(y.length===2?'20'+y:y):localNow.slice(0,4);
+  const date=year+'-'+pad(m)+'-'+pad(d);
+  if(!y&&date<localNow.slice(0,10))return String(+year+1)+date.slice(4);
+  return date;
+ };
+ const candidates=[...abs.map(m=>m[0]),...monthMatches.map(m=>makeDate(m[3],months.indexOf(m[2])+1,(/^\d+$/u.test(m[1])?+m[1]:ordinals.indexOf(m[1])+1))),...datePairs.map(m=>makeDate(m[5],m[3],m[1])),...days.map(m=>local(now+({сегодня:0,завтра:1,послезавтра:2})[m[1]]*day).slice(0,10))];
+ if(new Set(candidates).size>1)throw new InputError('Укажите одну дату для дедлайна.');
+ let date=candidates[0]??null;
+ const wd=wds[0]?.[1];
+ if(!date&&wd!==undefined&&/(?:^|[^\p{L}])(?:к|в|во|до|на|кажд\p{L}*)\s/u.test(s)){
+  if(wds.length>1)throw new InputError('Укажите один день недели для дедлайна.');
+  const cur=new Date(now+msk).getUTCDay();
+  let daysAway=(wd-cur+7)%7;
+  if(!daysAway&&times.size&&at<localNow.slice(11))daysAway=7;
+  date=local(now+daysAway*day).slice(0,10);
+ }
+ const r=/(?<!\p{L})через\s+(?:(\d+|один|одну|два|две|три|четыре|пять|шесть|семь|восемь|девять|десять)\s*)?(минут\p{L}*|час\p{L}*|дн\p{L}*|день|сут\p{L}*|недел\p{L}*)(?!\p{L})/u.exec(s);
+ const rel=r?{amount:r[1]?(relativeWords[r[1]]??Number(r[1])):1,unit:r[2]}:null;
+ if(rel&&(date||times.size))throw new InputError('Укажите один срок: дату и время или «через…».');
+ const matched=[...abs,...monthMatches,...datePairs,...rawTimes.map(x=>x.m),...days,...wds.map(([m])=>m),...(r?[r]:[])];
+ return {date,at,hasTime:times.size>0,rel,matched:matched.map(span)};
+}
 export function infer(input,now=Date.now(),categories=cats) {
  let title=typeof input==='string'?input.trim():'';
  if(!title)throw new InputError('Напишите, что нужно сделать.');
@@ -78,55 +155,28 @@ export function infer(input,now=Date.now(),categories=cats) {
   leisure&&Object.hasOwn(categories,'leisure')?'leisure':
   (inferred||work)&&Object.hasOwn(categories,'work')?'work':'personal');
  const priority=/стартрон|очень важ|срочн|катастроф|критич/iu.test(s)?'red':/паникер|важн|особого вниман/iu.test(s)?'yellow':'green';
- let date=null;
+ const {date,at,hasTime,rel,matched}=scheduleParts(s,now);
  const t=local(now);
- const absolute=s.match(/\b(20\d{2})-(\d{2})-(\d{2})\b/u);
- const short=s.match(/(?:^|\s)(\d{1,2})\.(\d{1,2})(?:\.(20\d{2}|\d{2}))?(?=\s|[,.;!?]|$)/u);
- const rawTime=s.match(/(?:^|[\s,;тt])([0-9]{1,3}):([0-9]{1,3})(?=[\s,.;!?]|$)/iu);
- if(rawTime&&(rawTime[1].length>2||Number(rawTime[1])>23||rawTime[2].length!==2||Number(rawTime[2])>59))
-  throw new InputError('Проверьте время. Напишите, например, «завтра в 15:30».');
- const tim=rawTime;
- const pad=(v)=>String(v).padStart(2,'0');
- if(absolute) date=absolute[0];
- else if(short){
-   let year=short[3]?+(short[3].length===2?'20'+short[3]:short[3]):+t.slice(0,4);
-   date=year+'-'+pad(short[2])+'-'+pad(short[1]);
-   if(!short[3]&&date<t.slice(0,10))date=(year+1)+date.slice(4);
- }
- else if(/послезавтра/u.test(s))date=local(now+2*day).slice(0,10);
- else if(/завтра/u.test(s))date=local(now+day).slice(0,10);
- else if(/сегодня/u.test(s))date=t.slice(0,10);
- else {
-   const wd=[/воскресень/u,/понедельник/u,/вторник/u,/сред[ау]/u,/четверг/u,/пятниц/u,/суббот/u].findIndex(x=>x.test(s));
-   if(wd>=0&&/(?:^|\s)(?:к|в|до|кажд\S*)\s/u.test(s)){
-     const cur=new Date(now+msk).getUTCDay();let d=(wd-cur+7)%7;
-     if(!d&&tim&&pad(tim[1])+':'+tim[2]<t.slice(11)) d=7;
-     date=local(now+d*day).slice(0,10);
-   }
- }
- const at=tim?pad(tim[1])+':'+tim[2]:'23:59';
  let due=date?parseLocal(date+'T'+at):null;
  if(date&&!due)throw new InputError('Такой даты нет. Проверьте день и месяц.');
- const rel=s.match(/через\s+(\d+)\s*(минут\S*|час\S*|дн\S*|день|сут\S*|недел\S*)/u);
- if(date&&rel)throw new InputError('Укажите один срок: дату или «через…».');
- if(rel&&(!Number.isSafeInteger(+rel[1])||+rel[1]<1||+rel[1]>999))
+ if(rel&&(!Number.isSafeInteger(rel.amount)||rel.amount<1||rel.amount>999))
   throw new InputError('Проверьте интервал после «через»: укажите число от 1 до 999.');
- if (!date&&rel){let factor=/^мин/u.test(rel[2])?1:/^час/u.test(rel[2])?60:/^нед/u.test(rel[2])?10080:1440;due=Math.floor((now+(+rel[1])*factor*min)/min)*min;}
+ if(rel){let factor=/^мин/u.test(rel.unit)?1:/^час/u.test(rel.unit)?60:/^нед/u.test(rel.unit)?10080:1440;due=Math.floor((now+rel.amount*factor*min)/min)*min;}
  let repeat=/кажд\S*\s+(?:день|ежеднев)|ежедневно/u.test(s)?'daily':/по будням/u.test(s)?'weekdays':/кажд\S*\s+месяц|ежемесячно/u.test(s)?'monthly':/кажд\S*\s+недел|еженедельно|кажд\S*\s+(?:понедельник|вторник|сред|четверг|пятниц|суббот|воскресень)/u.test(s)?'weekly':'none';
- if(!due&&tim&&(repeat==='daily'||repeat==='weekdays'||repeat==='weekly'||repeat==='monthly')){
+ if(!due&&hasTime&&(repeat==='daily'||repeat==='weekdays'||repeat==='weekly'||repeat==='monthly')){
    due=parseLocal(t.slice(0,10)+'T'+at);
    if(due<now)due+=day;
    if(repeat==='weekdays')while([0,6].includes(new Date(due+msk).getUTCDay()))due+=day;
  }
  if(!due&&repeat!=='none')throw new InputError('Для повторяющейся задачи укажите время или дату первого срока.');
- if(!due&&tim)throw new InputError('К этому времени нужен день. Напишите, например, «сегодня в 15:30».');
+ if(!due&&hasTime)throw new InputError('К этому времени нужен день. Напишите, например, «сегодня в 15:30».');
  // Remove explicit comma-delimited metadata at the beginning, preserving the requested action.
  title=title.replace(/^(?:(?:категория\s*[:—-]?\s*)?(?:личное|шотские(?: задачи)?|маркетные(?: задачи)?|столярные(?: задачи)?|дизайн|марлины|паник[её]ры|стартроны|очень важно|срочно|важно)\s*[,;:]\s*)+/iu,'').trim();
- const content=normalized(title)
-  .replace(/\b20\d{2}-\d{2}-\d{2}(?:t\d{1,2}:\d{2})?/giu,' ')
-  .replace(/\d{1,2}\.\d{1,2}(?:\.\d{2,4})?/gu,' ')
-  .replace(/\d{1,2}:\d{2}/gu,' ')
-  .replace(/через\s+\d+\s*(?:минут|час|дн|день|сут|недел)[\p{L}]*/gu,' ')
+ let content=stripSpans(s,matched)
+  .replace(/^\s*(?:категория\s*[:—-]?\s*)?/u,'');
+ const catName=normalized(categories[category]??'');
+ if(catName&&content.startsWith(catName)&&!/^\p{L}/u.test(content.slice(catName.length)))content=content.slice(catName.length);
+ content=content
   .split(/[^\p{L}\p{N}]+/u).filter(w=>w&&!/^(?:в|к|на|до|за|по|сегодня|завтра|послезавтра|личное|работа|досуг|марлины|паникеры|стартроны|важно|очень|срочно|дедлайн|кажд[а-я]*|ежедневно|будням|понедельник|вторник|среду|четверг|пятницу|субботу|воскресенье)$/iu.test(w)).join(' ');
  if(!content&&!/\p{Extended_Pictographic}/u.test(title))throw new InputError('Кроме срока и категории напишите, что нужно сделать.');
  if(title.length>300)throw new InputError('Сократите название задачи до 300 знаков.');
