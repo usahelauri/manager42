@@ -1,4 +1,4 @@
-import {cats,levels,repeats,local,taskFields,newTask,finishTask,removeCompleted,finishedLate,today,isLate} from './core.js';
+import {cats,themes,profileState,changePreference,userCategories,levels,repeats,local,taskFields,newTask,finishTask,removeCompleted,finishedLate,today,isLate} from './core.js';
 const $=s=>document.querySelector(s), root=$('#content'), editor=$('#editor'), form=$('#form');
 const deleteDialog=$('#deleteDialog');
 let deleting=null;
@@ -8,14 +8,20 @@ let state={items:[],now:Date.now()}, active='today', group=null, editing=null, n
 const mk=(tag,cls,txt)=>{const x=document.createElement(tag);if(cls)x.className=cls;if(txt!==undefined)x.textContent=txt;return x;};
 const btn=(txt,fn,cls)=>{const b=mk('button',cls,txt);b.type='button';b.onclick=fn;return b;};
 function options(id,map){const m=$(id);for(const [k,v] of Object.entries(map)){const o=mk('option',null,v);o.value=k;m.append(o);}}
-options('#category',cats);options('#priority',levels);options('#repeat',repeats);
+options('#category',cats);options('#theme',themes);options('#priority',levels);options('#repeat',repeats);
 function preview(input){
  const list=JSON.parse(localStorage.getItem(key)||'[]'), now=Date.now();
+ const stored=JSON.parse(localStorage.getItem(key+'-prefs')||'{}');
+ const prefs={...stored,items:list};
+ if(changePreference(prefs,input)){
+  const {items,...settings}=prefs;localStorage.setItem(key+'-prefs',JSON.stringify(settings));
+  return profileState(prefs,now);
+ }
  if(input.action==='create'){
-  if(!list.some(t=>t.id===input.nonce))list.push(newTask(taskFields(input.task),input.nonce,now));
+  if(!list.some(t=>t.id===input.nonce))list.push(newTask(taskFields(input.task,userCategories(prefs)),input.nonce,now));
  }else if(input.action==='edit'){
   const t=list.find(t=>t.id===input.id);if(!t||t.done||t.occ!==input.occ||t.rev!==input.rev)throw Error('Задача изменилась.');
-  const f=taskFields(input.task);
+  const f=taskFields(input.task,userCategories(prefs));
   if(t.due!==f.due||t.repeat!==f.repeat){t.occ++;t.created=now;t.anchorDay=f.due?+local(f.due).slice(8,10):null;}
   Object.assign(t,f);t.rev++;
  }else if(input.action==='done'){
@@ -23,7 +29,7 @@ function preview(input){
  }else if(input.action==='deleteCompleted'){
   if(!removeCompleted(list,input.id))throw Error('Можно удалить только завершённую задачу.');
  }
- localStorage.setItem(key,JSON.stringify(list));return {items:list,now};
+ localStorage.setItem(key,JSON.stringify(list));return profileState(prefs,now);
 }
 function call(input){
  if(demo)return Promise.resolve().then(()=>preview(input));
@@ -38,7 +44,7 @@ function card(d){
  const info=mk('div','meta');
  const [datePart,timePart]=d.due?local(d.due).split('T'):[];
  const date=d.due?(datePart===local(state.now).slice(0,10)?timePart:datePart.split('-').reverse().join('.')+' · '+timePart):(d.done?'Без срока':'Назначить срок');
- info.append(mk('span','prio '+d.priority,levels[d.priority]),mk('span',null,cats[d.category]),mk('span',null,date));
+ info.append(mk('span','prio '+d.priority,levels[d.priority]),mk('span',null,(state.categories??cats)[d.category]),mk('span',null,date));
  if(d.repeat!=='none')info.append(mk('span',null,repeats[d.repeat]));
  if(late)info.append(mk('span','late','🚨 Космодемьянец'));
  if(d.done)info.append(mk('span','done-tag','Выполнено'));
@@ -53,6 +59,8 @@ function list(name,items,empty){
  root.append(...items.map(card));
 }
 function render(){
+ document.documentElement.dataset.theme=state.theme??'race';
+ $('#category').replaceChildren();options('#category',state.categories??cats);
  const friendly=(new Intl.DateTimeFormat('ru-RU',{timeZone:'Europe/Moscow',weekday:'long',day:'numeric',month:'long'})).format(state.now);
  $('#day').textContent=friendly.toUpperCase();
  $('#heading').textContent={today:'Сегодня',categories:'Категории',nodue:'Без срока',done:'Готово',late:'Просрочено'}[active];
@@ -70,17 +78,17 @@ function render(){
  if(active==='done'){
   const personal=done.filter(d=>d.category!=='shots'), shots=done.filter(d=>d.category==='shots');
   list('К прянику',personal,'Пока нет задач к прянику.');
-  if(shots.length)list('Шотские задачи',shots,'');
+  if(shots.length)list((state.categories??cats).shots,shots,'');
  }
  if(active==='late')list(null,overdue,'Нет просроченных задач.');
  if(active==='categories'){
   const catsEl=mk('div','cats');
-  for(const [id,caption] of Object.entries(cats)){
+  for(const [id,caption] of Object.entries(state.categories??cats)){
    const b=btn(caption,()=>{group=id;render();},group===id?'selected':'');b.append(mk('small',null,run.filter(d=>d.category===id).length+' открыто'));catsEl.append(b);
   }
   root.append(catsEl);
   if(group){
-   root.append(mk('h2',null,cats[group]),btn('＋ Добавить в категорию',()=>openForm(null,group),'minor'));
+   root.append(mk('h2',null,(state.categories??cats)[group]),btn('＋ Добавить в категорию',()=>openForm(null,group),'minor'));
    list(null,run.filter(d=>d.category===group),'Здесь пока нет задач.');
   }
  }
@@ -122,7 +130,7 @@ form.onsubmit=async e=>{
  e.preventDefault();if(loading)return;loading=true;$('#save').disabled=true;$('#error').textContent='';
  try{
   const task={title:$('#title').value,category:$('#category').value,priority:$('#priority').value,repeat:$('#repeat').value,due:$('#due').value};
-  taskFields(task);
+  taskFields(task,state.categories??cats);
   state=await call({action:editing?'edit':'create',id:editing?.id,occ:editing?.occ,rev:editing?.rev,nonce,task});editor.close();render();
  }catch(e){$('#error').textContent=e.message;}finally{loading=false;$('#save').disabled=false;}
 };
@@ -131,9 +139,68 @@ editor.addEventListener('cancel',e=>{if(loading)e.preventDefault();});
 $('#clear').onclick=()=>{$('#due').value='';$('#repeat').value='none';};
 $('#add').onclick=()=>openForm(null,active==='categories'?group:null);
 for(const b of document.querySelectorAll('nav button'))b.onclick=()=>{active=b.dataset.view;render();};
+const settings=$('#settingsDialog'), tour=$('#tourDialog'), catForm=$('#categoryForm');
+let catEdit=null, step=0, tourReplay=false;
+function editCategory(id=null){
+ catEdit=id;
+ $('#categoryName').value=id?(state.categories??cats)[id]:'';
+ $('#settingsError').textContent='';
+ catForm.hidden=false;$('#newCategory').hidden=true;$('#categoryName').focus();
+}
+function resetCategory(){catForm.hidden=true;$('#newCategory').hidden=false;catEdit=null;}
+function renderSettings(){
+ $('#theme').value=state.theme??'race';
+ $('#categorySettings').replaceChildren(...Object.entries(state.categories??cats).map(([id,name])=>{
+  const r=mk('div','category-setting');const b=btn('Изменить',()=>editCategory(id),'minor');
+  b.setAttribute('aria-label','Переименовать: '+name);
+  r.append(mk('span',null,name),b);return r;
+ }));
+}
+async function preference(input){
+ if(loading)return false;
+ loading=true;
+ try{state=await call(input);render();renderSettings();return true;}
+ catch(e){(tour.open?$('#tourError'):$('#settingsError')).textContent=e.message;return false;}
+ finally{loading=false;}
+}
+$('#settings').onclick=()=>{if(loading)return;resetCategory();$('#settingsError').textContent='';renderSettings();settings.showModal();};
+$('#settingsClose').onclick=()=>{if(!loading)settings.close();};
+settings.addEventListener('cancel',e=>{if(loading)e.preventDefault();});
+$('#newCategory').onclick=()=>editCategory();
+$('#cancelCategory').onclick=resetCategory;
+catForm.onsubmit=async e=>{e.preventDefault();$('#settingsError').textContent='';if(await preference({action:'saveCategory',id:catEdit,name:$('#categoryName').value}))resetCategory();};
+$('#theme').onchange=async e=>{
+ const value=e.target.value;e.target.disabled=true;$('#settingsError').textContent='';
+ try{if(!await preference({action:'setTheme',theme:value})) e.target.value=state.theme??'race';}
+ finally{e.target.disabled=false;}
+};
+const slides=[
+ ['Все дела на сегодня','«Сегодня» показывает задачи с дедлайном на сегодня. Чтобы посмотреть дела без даты или выбрать направление, откройте нужную вкладку.'],
+ ['Добавьте задачу','Нажмите «Новая задача» и укажите категорию, важность и срок. Можно и написать боту в личку: он покажет черновик, а вы подтвердите его. Свои категории добавляются в настройках.'],
+ ['Цвета и просрочка','Зелёные «Марлины» — обычные, жёлтые «Паникёры» — требуют внимания, красные «Стартроны» — критичные. «Космодемьянец» означает, что срок уже прошёл, независимо от цвета. Напоминания приходят от бота.'],
+ ['Где лежат выполненные','Закрытые вовремя лежат в «Готово», а завершённые с опозданием остаются в «Просрочено». Всё хранится, пока вы сами не удалите завершённую задачу.']
+];
+function renderTour(){
+ $('#tourStep').textContent='ЗНАКОМСТВО · '+(step+1)+' / '+slides.length;
+ $('#tourTitle').textContent=slides[step][0];$('#tourBody').textContent=slides[step][1];
+ $('#tourBack').hidden=step===0;
+ $('#tourNext').textContent=step===slides.length-1?'Готово':'Дальше';
+}
+function openTour(replay=false){
+ step=0;tourReplay=replay;$('#tourError').textContent='';renderTour();tour.showModal();
+}
+async function closeTour(){
+ if(loading)return;
+ if(tourReplay||await preference({action:'finishTutorial'}))tour.close();
+}
+$('#tourSkip').onclick=closeTour;
+$('#tourBack').onclick=()=>{if(!loading&&step>0){step--;renderTour();}};
+$('#tourNext').onclick=()=>{if(loading)return;if(step===slides.length-1)void closeTour();else{step++;renderTour();}};
+tour.addEventListener('cancel',e=>{e.preventDefault();void closeTour();});
+$('#showTutorial').onclick=()=>{settings.close();openTour(true);};
 tg?.ready?.();tg?.expand?.();
 $('#demo').hidden=!demo;
 if(tg?.initDataUnsafe?.start_param==='plan'||new URLSearchParams(location.search).get('startapp')==='plan')active='categories';
 $('#add').disabled=true;
-try{state=await call({action:'list'});$('#add').disabled=false;render();}
+try{state=await call({action:'list'});$('#add').disabled=$('#settings').disabled=false;render();if(!state.tutorialDone)openTour();}
 catch(e){message(e.message,'error');for(const b of document.querySelectorAll('nav button'))b.disabled=true;}

@@ -4,10 +4,11 @@
 <title>Олег · Задачи</title>
 <link rel="stylesheet" href="./style.css">
 <link rel="stylesheet" href="./race.css">
+<link rel="stylesheet" href="./profiles.css">
 <script src="https://telegram.org/js/telegram-web-app.js"></script>
 </head><body>
 <div class="shell">
-<header class="mast"><div class="brand"><span class="mark"><img src="./assets/oleg.webp" alt="" width="42" height="42" /></span><div><div class="kicker">ЛИЧНОЕ ПРОСТРАНСТВО</div><strong>Олег</strong></div></div><div id="clock">МСК</div></header>
+<header class="mast"><div class="brand"><span class="mark"><img src="./assets/oleg.webp" alt="" width="42" height="42" /></span><div><div class="kicker">ЛИЧНОЕ ПРОСТРАНСТВО</div><strong>Олег</strong></div></div><div class="mast-actions"><span id="clock">МСК</span><button type="button" class="minor" id="settings" disabled aria-label="Настройки Олега">⚙ Настройки</button></div></header>
 <main>
 <section class="hero"><p class="kicker" id="day"></p><h1 id="heading">Сегодня</h1><p id="subtitle">Дела на сегодня в одном месте.</p></section>
 <div id="demo" class="demo" hidden>Демо: данные остаются в этом браузере, уведомления не отправляются.</div>
@@ -30,5 +31,18 @@
 <p id="deleteError" class="error" role="alert"></p>
 <div class="delete-actions"><button class="minor" type="button" id="keepTask" autofocus>Оставить</button><button class="primary" type="button" id="deleteTask">Удалить</button></div>
 </dialog>
+<dialog id="settingsDialog" aria-labelledby="settingsTitle"><div class="panel">
+<header><h2 id="settingsTitle">Настройки</h2><button class="close" type="button" id="settingsClose" aria-label="Закрыть настройки">×</button></header>
+<label>Тема<select id="theme"></select></label>
+<h3>Мои категории</h3><div id="categorySettings"></div>
+<form id="categoryForm" hidden><label>Название категории<input id="categoryName" required maxlength="40"></label><div class="panel-actions"><button type="button" class="minor" id="cancelCategory">Отмена</button><button type="submit" class="primary">Сохранить</button></div></form>
+<button class="minor" id="newCategory" type="button">＋ Новая категория</button>
+<p id="settingsError" class="error" role="alert"></p>
+<button class="minor" id="showTutorial" type="button">Пройти обучение заново</button>
+</div></dialog>
+<dialog id="tourDialog" aria-labelledby="tourTitle"><div class="panel">
+<p id="tourStep" class="kicker"></p><h2 id="tourTitle"></h2><p id="tourBody"></p><p id="tourError" class="error" role="alert"></p>
+<div class="panel-actions"><button type="button" class="minor" id="tourSkip">Пропустить</button><button type="button" class="minor" id="tourBack">Назад</button><button type="button" class="primary" id="tourNext">Дальше</button></div>
+</div></dialog>
 <script type="module" src="./app.js"></script>
 </body></html>

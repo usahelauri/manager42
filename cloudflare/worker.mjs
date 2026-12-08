@@ -1,4 +1,4 @@
-import {OWNER} from './config.mjs';
+import {OWNER,allowed} from './config.mjs';
 import {EndpointError} from './api.mjs';
 import {secureEqual,verifiedUser} from './auth.mjs';
 import taskEndpoint from '../bot/endpoints/tasks.js';
@@ -11,7 +11,7 @@ const error=(message,status)=>json({error:message},status);
 export default {
  async fetch(req,env){
   const path=new URL(req.url).pathname;
-  if(path==='/health')return json({service:'oleg',configured:Boolean(OWNER&&env.OLEG_BOT_TOKEN&&env.OLEG_WEBHOOK_SECRET)});
+  if(path==='/health')return json({service:'oleg',release:'profiles-v2',configured:Boolean(OWNER&&env.OLEG_BOT_TOKEN&&env.OLEG_WEBHOOK_SECRET)});
   if(path!=='/api/tasks'&&path!=='/telegram/webhook')return env.ASSETS.fetch(req);
   if(req.method!=='POST')return error('Метод не поддерживается.',405);
   if(!OWNER||!env.OLEG_BOT_TOKEN||!env.OLEG_WEBHOOK_SECRET)return error('Приложение ещё не подключено.',503);
@@ -26,7 +26,7 @@ export default {
   try{
    if(path==='/api/tasks'){
     const user=await verifiedUser(body?.initData,env.OLEG_BOT_TOKEN);
-    if(user?.id!==OWNER)return error('Доступ только для владельца. Если окно давно открыто, откройте его заново.',403);
+    if(!allowed(user?.id))return error('Доступ по приглашению. Если окно давно открыто, откройте его заново.',403);
     return json(await taskEndpoint(body?.input,{initData:{user}}));
    }
    if(body?.message)await message(body.message);

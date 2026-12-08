@@ -128,3 +128,42 @@ test('private scheduled reminders escalate by priority and rotate after the dead
   }
  }finally{Date.now=old;}
 });
+test('allowlisted accounts do not share tasks, drafts, categories, theme, onboarding, notifications or archives',async()=>{
+ reset();
+ const guest=271828, guestCtx={initData:{user:{id:guest}}}, guestChat={id:guest,type:'private'};
+ const other={initData:{user:{id:99}}};
+ const old=Date.now;
+ try{
+  Date.now=()=>parseLocal('2026-12-08T12:00');
+  const due='2026-12-08T12:15';
+  const create=(c,nonce,title,category)=>app({action:'create',nonce,task:{title,category,priority:'green',repeat:'none',due}},c);
+  let profile=await create(ctx,'private-oleg-1','Личное владельца','personal');
+  const ownerId=profile.items[0].id;
+  assert.equal((await app({action:'list',guestCtx},guestCtx)).items.length,0);
+  await assert.rejects(app({action:'list'},other),/Доступ/);
+  await assert.rejects(app({action:'done',id:ownerId,occ:1,owner},guestCtx),/не актуальна/);
+  profile=await app({action:'saveCategory',name:'Проекты'},guestCtx);
+  const cat=Object.keys(profile.categories).find(k=>profile.categories[k]==='Проекты');
+  assert.match(cat,/^custom-/u);
+  await create(guestCtx,'private-guest-1','Личное гостя',cat);
+  await app({action:'saveCategory',id:cat,name:'Мои проекты'},guestCtx);
+  await app({action:'setTheme',theme:'mafia'},guestCtx);
+  await app({action:'finishTutorial'},guestCtx);
+  await message({chat:guestChat,from:{id:guest},message_id:7,text:'Мои проекты, проверить заявку'});
+  assert.match(sent.at(-1).text,/Категория: Мои проекты/);
+  await click('confirm:7'); // owner's click cannot confirm guest draft with the same Telegram message id
+  await callback({id:'cb2',from:{id:guest},message:{chat:guestChat,message_id:7},data:'confirm:7'});
+  const g=await app({action:'list'},guestCtx), o=await app({action:'list'},ctx);
+  assert.deepEqual(g.items.map(t=>[t.title,t.category]),[['Личное гостя',cat],['проверить заявку',cat]]);
+  assert.equal(g.categories[cat],'Мои проекты');assert.equal(g.theme,'mafia');assert.equal(g.tutorialDone,true);
+  assert.deepEqual(o.items.map(t=>t.title),['Личное владельца']);
+  assert.equal(o.categories[cat],undefined);assert.equal(o.theme,'race');assert.equal(o.tutorialDone,false);
+  await tick({});
+  const alerts=sent.filter(m=>m.text.startsWith('Напоминание'));
+  assert.equal(alerts.length,2);
+  assert.match(alerts.find(m=>m.chat_id===owner).text,/Личное владельца/);
+  assert.match(alerts.find(m=>m.chat_id===guest).text,/Личное гостя/);
+  await app({action:'done',id:g.items[0].id,occ:g.items[0].occ},guestCtx);
+  assert.equal((await app({action:'list'},ctx)).items[0].done,false);
+ }finally{Date.now=old;}
+});

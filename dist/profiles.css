@@ -1,0 +1,49 @@
+.mast-actions{display:flex;align-items:center;gap:7px;flex-wrap:wrap;justify-content:flex-end}
+.mast-actions #clock{border:1px solid;padding:5px 8px;border-radius:6px}
+#settings{padding:7px 9px;min-height:36px;font-size:12px}
+.panel{padding:18px;display:grid;gap:12px}
+.panel header,.panel-actions,.category-setting{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.panel-actions{flex-wrap:wrap;justify-content:flex-end}
+.panel-actions .primary{width:auto;padding-inline:16px}
+.panel h2,.panel h3,.panel p{margin:0}
+#categorySettings{display:grid;gap:5px;max-height:34vh;overflow:auto}
+.category-setting{padding:4px 0;border-bottom:1px solid var(--line);overflow-wrap:anywhere}
+.category-setting .minor{flex:none}
+#categoryForm:not([hidden]){display:grid;gap:8px}
+#tourBody{line-height:1.55;color:var(--secondary)}
+[hidden]{display:none!important}
+:root[data-theme="wall"] {
+ --bg:#051a15;--fg:#fff9e6;--secondary:#d7e5d7;--line:#4f715d;--surface:#10291e;
+ --hover:#254437;--action:#e0bb68;--on-action:#192316;--focus:#ffe1a0;--accent:#d9b866;
+ --panel:#10271cf5;--control:#142f23;--hero:#0b241be8;--frame:#729575;
+ --photograph:url("./assets/wall-street.webp");
+}
+:root[data-theme="mafia"] {
+ --bg:#1a0a07;--fg:#fff1d2;--secondary:#eed6b1;--line:#806140;--surface:#311a14;
+ --hover:#533126;--action:#f0d093;--on-action:#291309;--focus:#f8d896;--accent:#c29461;
+ --panel:#301813f5;--control:#381e17;--hero:#2a1511ed;--frame:#9c724c;
+ --photograph:url("./assets/mafia.webp");
+}
+:root:is([data-theme="wall"],[data-theme="mafia"]) body {background:var(--bg);}
+:root:is([data-theme="wall"],[data-theme="mafia"]) .shell::before {
+ background:linear-gradient(180deg,transparent 0%,var(--bg) 100%),var(--photograph) center top / cover no-repeat,var(--bg);
+}
+:root:is([data-theme="wall"],[data-theme="mafia"]) :is(.hero,.row,.empty,.demo,footer,dialog,.cats button,.mast #clock) {
+ background:var(--panel);border-color:var(--line);color:var(--fg);
+}
+:root:is([data-theme="wall"],[data-theme="mafia"]) .hero{border-top-color:var(--accent);box-shadow:0 12px 30px #0007}
+:root:is([data-theme="wall"],[data-theme="mafia"]) :is(.brand strong,.hero h1) {color:var(--fg);font-style:normal}
+:root[data-theme="wall"] .hero h1{font-weight:820}
+:root[data-theme="mafia"] :is(.hero h1,.brand strong,.panel h2) {font-family:Georgia,serif;font-weight:600;letter-spacing:-.02em}
+:root:is([data-theme="wall"],[data-theme="mafia"]) :is(.hero .kicker,#subtitle,.meta,textarea::placeholder){color:var(--secondary);}
+:root:is([data-theme="wall"],[data-theme="mafia"]) :is(nav button,.minor,.close,.check,select,input,textarea) {
+ color:var(--fg);background:var(--control);border-color:var(--frame);
+}
+:root:is([data-theme="wall"],[data-theme="mafia"]) :is(nav [aria-pressed=true],.primary) {
+ color:var(--on-action);background:var(--action);border-color:var(--accent);
+}
+:root:is([data-theme="wall"],[data-theme="mafia"]) :is(.primary,nav [aria-pressed=true]):hover{background:var(--action);filter:brightness(.92)}
+:root:is([data-theme="wall"],[data-theme="mafia"]) .row.openlate {border-color:#ff8c94;}
+:root:is([data-theme="wall"],[data-theme="mafia"]) .mark {border-color:var(--accent);}
+:root[data-theme="mafia"] .row{border-radius:3px;border-left-width:1px;}
+:root[data-theme="wall"] .row{border-radius:14px;}

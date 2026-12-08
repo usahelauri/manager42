@@ -1,4 +1,29 @@
 export const cats={personal:'Личное',shots:'Шотские задачи',market:'Маркетные задачи',steel:'Столярные задачи',design:'Дизайн'};
+export const themes={race:'Формула-1',wall:'Волк с Уолл-стрит',mafia:'Мафия'};
+export const userCategories=d=>({...cats,...d?.categories});
+const normalized=x=>x.toLowerCase().replace(/ё/gu,'е');
+export function setCategory(d,id,value){
+ const name=typeof value==='string'?value.trim().replace(/\s+/gu,' '):'';
+ if(!name||name.length>40||/[\u0000-\u001f\u007f]/u.test(name))throw Error('Введите название до 40 знаков.');
+ const list=userCategories(d);
+ if(Object.entries(list).some(([k,v])=>k!==id&&normalized(name)===normalized(v)))throw Error('Категория с таким названием уже есть.');
+ if(id!=null&&!Object.hasOwn(list,id))throw Error('Категория не найдена.');
+ if(id==null&&Object.keys(list).length>=30)throw Error('Можно создать не больше 30 категорий.');
+ d.categories??={};
+ d.categories[id??('custom-'+crypto.randomUUID())]=name;
+}
+export function profileState(d,now){
+ return {items:d.items,now,categories:userCategories(d),theme:d.theme??'race',tutorialDone:d.tutorialDone===true};
+}
+export function changePreference(d,input){
+ if(input.action==='saveCategory')setCategory(d,input.id,input.name);
+ else if(input.action==='setTheme'){
+  if(!Object.hasOwn(themes,input.theme))throw Error('Неизвестная тема.');
+  d.theme=input.theme;
+ } else if(input.action==='finishTutorial')d.tutorialDone=true;
+ else return false;
+ return true;
+}
 export const levels={green:'Марлины',yellow:'Паникёры',red:'Стартроны'};
 export const repeats={none:'Не повторять',daily:'Каждый день',weekdays:'По будням',weekly:'Каждую неделю',monthly:'Каждый месяц'};
 const min=60000, day=1440*min, msk=180*min;
@@ -10,16 +35,16 @@ export const parseLocal=(s)=>{
   return Number.isFinite(n)&&local(n)===s?n:null;
 };
 const choice=(obj,k)=>typeof k==='string'&&Object.hasOwn(obj,k);
-export function taskFields(x) {
+export function taskFields(x,categories=cats) {
  const title=typeof x?.title==='string'?x.title.trim():'';
  if (!title||title.length>300) throw Error('Введите задачу (до 300 знаков).');
- if (!choice(cats,x.category)||!choice(levels,x.priority)||!choice(repeats,x.repeat)) throw Error('Проверьте категорию, важность и повтор.');
+ if (!choice(categories,x.category)||!choice(levels,x.priority)||!choice(repeats,x.repeat)) throw Error('Проверьте категорию, важность и повтор.');
  const due=x.due?parseLocal(x.due):null;
  if (x.due&&!due) throw Error('Проверьте дату и время.');
  if(x.repeat!=='none'&&!due) throw Error('Для повтора укажите дату и время.');
  return {title,category:x.category,priority:x.priority,repeat:x.repeat,due};
 }
-export function infer(input,now=Date.now()) {
+export function infer(input,now=Date.now(),categories=cats) {
  let title=input.trim();const s=title.toLowerCase().replace(/ё/g,'е');
  const bins=[
  ['personal',/(?:^|\s)(?:личн|семь|мам|пап|друз)/iu],
@@ -27,7 +52,11 @@ export function infer(input,now=Date.now()) {
  ['market',/маркетн|прайс|пюре|сироп|кордиал/iu],
  ['steel',/столярн|нержав|металлоконструк/iu],
  ['design',/дизайн|слайд|инфографик|логотип|макет/iu]];
- const category=bins.find(([,p])=>p.test(s))?.[0]??'personal';
+ const parts=title.split(/[,;:]/u);
+ const label=normalized(parts[0].trim()).replace(/^категория\s*[—-]?\s*/u,'');
+ const named=Object.entries(categories).find(([,v])=>normalized(v)===label);
+ if(named&&parts.length>1)title=parts.slice(1).join(',').trim()||title;
+ const category=named?.[0]??bins.find(([,p])=>p.test(s))?.[0]??'personal';
  const priority=/стартрон|очень важ|срочн|катастроф|критич/iu.test(s)?'red':/паникер|важн|особого вниман/iu.test(s)?'yellow':'green';
  let date=null;
  const t=local(now);

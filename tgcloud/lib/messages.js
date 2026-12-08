@@ -8,7 +8,7 @@ export const appButton=(plan=false)=>{
 const simple=(t)=>t.replace(/\s+/gu,' ').trim();
 const short=(s,n)=>s.length>n?s.slice(0,n-1)+'…':s;
 export const when=(n)=>{if(!n)return 'Без срока';const [d,t]=local(n).split('T');return d.split('-').reverse().join('.')+' в '+t+' МСК';};
-export const taskText=(f)=>['Задача: '+f.title,'Категория: '+cats[f.category],'Важность: '+levels[f.priority],'Срок: '+when(f.due),...(f.repeat==='none'?[]:['Повтор: '+repeats[f.repeat]])].join('\n');
+export const taskText=(f,categories=cats)=>['Задача: '+f.title,'Категория: '+categories[f.category],'Важность: '+levels[f.priority],'Срок: '+when(f.due),...(f.repeat==='none'?[]:['Повтор: '+repeats[f.repeat]])].join('\n');
 export const doneKey=(item)=>({text:'✓ Выполнено',callback_data:'done:'+item.id+':'+item.occ});
 export function digest(data,now){
  const order=(x,y)=>x.due-y.due;

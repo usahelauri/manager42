@@ -2,6 +2,11 @@ import {env} from 'cloudflare:workers';
 export const OWNER=Number(env.OLEG_OWNER_ID)||0;
 export const BOT_USERNAME='OlegPitlaneTasksBot';
 export const APP_NAME='';
+export function accounts(value=env.OLEG_GUEST_IDS){
+ const guests=String(value??'').split(/[\s,]+/u).filter(s=>/^\d{1,16}$/u.test(s)).map(Number).filter(x=>Number.isSafeInteger(x)&&x>0&&x!==OWNER);
+ return OWNER?[OWNER,...[...new Set(guests)].slice(0,3)]:[];
+}
+export const allowed=id=>Number.isSafeInteger(id)&&accounts().includes(id);
 export function appLink(plan=false){
  return 'https://t.me/'+BOT_USERNAME+(plan?'?startapp=plan':'?startapp');
 }
