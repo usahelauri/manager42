@@ -19,9 +19,9 @@ export default async function(input,ctx){
   }
   return await mutate(user,d=>{
   if(changePreference(d,input,legacy))return profileState(d,now,legacy);
-  const f=['create','edit','saveDraft'].includes(input?.action)?taskFields(input.task,userCategories(d,legacy)):null;
   const id=typeof input.id==='string'?input.id:null;
   const item=d.items.find(t=>t.id===id);
+  const f=['create','edit','saveDraft'].includes(input?.action)?taskFields(input.task,userCategories(d,legacy),now,input.action==='edit'?item:null):null;
   if(input.action==='saveDraft'){
    const draft=pendingDraft(d,id,now);
    if(!draft){

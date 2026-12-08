@@ -46,14 +46,60 @@ export const parseLocal=(s)=>{
   return Number.isFinite(n)&&local(n)===s?n:null;
 };
 const choice=(obj,k)=>typeof k==='string'&&Object.hasOwn(obj,k);
-export function taskFields(x,categories=cats) {
+export const weekdayNames=['Воскресенье','Понедельник','Вторник','Среда','Четверг','Пятница','Суббота'];
+const clock=s=>typeof s==='string'&&/^(?:[01]\d|2[0-3]):[0-5]\d$/u.test(s);
+function makeRule(repeat,input){
+ const time=input?.time;
+ if(!clock(time))throw new InputError('Укажите время выполнения для повтора.');
+ const select=(value,start,end,msg)=>{
+  if(value==null||value===''||!/^\d{1,2}$/u.test(String(value))||+value<start||+value>end)throw new InputError(msg);
+  return +value;
+ };
+ if(repeat==='weekly')return {time,weekday:select(input.weekday,0,6,'Выберите день недели.')};
+ if(repeat==='monthly')return {time,monthDay:select(input.monthDay,1,31,'Выберите число месяца.')};
+ return {time};
+}
+export function ruleFor(t){
+ if(t?.repeat==='none'||!t?.repeat)return null;
+ if(t.rule)return t.rule;
+ if(!Number.isFinite(t.due))return null;
+ const stamp=local(t.due);
+ return {time:stamp.slice(11),...(t.repeat==='weekly'?{weekday:new Date(t.due+msk).getUTCDay()}:t.repeat==='monthly'?{monthDay:t.anchorDay??+stamp.slice(8,10)}:{})};
+}
+export function scheduledDue(repeat,rule,after){
+ if(!rule||!clock(rule.time))return null;
+ if(repeat==='monthly'){
+  const d=new Date(after+msk), y=d.getUTCFullYear(), m=d.getUTCMonth();
+  for(let i=0;i<2;i++){
+   const last=new Date(Date.UTC(y,m+i+1,0)).getUTCDate();
+   const n=parseLocal(new Date(Date.UTC(y,m+i,Math.min(last,rule.monthDay))).toISOString().slice(0,10)+'T'+rule.time);
+   if(n!=null&&n>after)return n;
+  }
+  return null;
+ }
+ for(let i=0;i<=7;i++){
+  const t=after+i*day, w=new Date(t+msk).getUTCDay();
+  if(repeat==='weekdays'&&(w===0||w===6)||repeat==='weekly'&&w!==rule.weekday)continue;
+  const n=parseLocal(local(t).slice(0,10)+'T'+rule.time);
+  if(n!=null&&n>after)return n;
+ }
+ return null;
+}
+export function taskFields(x,categories=cats,now=Date.now(),existing=null) {
  const title=typeof x?.title==='string'?x.title.trim():'';
  if (!/[\p{L}\p{N}\p{Extended_Pictographic}]/u.test(title)||title.length>300||/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/u.test(title)) throw new InputError('Введите задачу (до 300 знаков).');
  if (!choice(categories,x.category)||!choice(levels,x.priority)||!choice(repeats,x.repeat)) throw new InputError('Проверьте категорию, важность и повтор.');
+ if(x.repeat!=='none'&&x.rule!=null){
+  const rule=makeRule(x.repeat,x.rule), old=ruleFor(existing);
+  const same=existing?.repeat===x.repeat&&old?.time===rule.time&&old?.weekday===rule.weekday&&old?.monthDay===rule.monthDay;
+  const due=same?existing.due:scheduledDue(x.repeat,rule,now);
+  if(!due)throw new InputError('Проверьте расписание повтора.');
+  return {title,category:x.category,priority:x.priority,repeat:x.repeat,due,rule};
+ }
  const missing=x.due==null||x.due==='';
  const due=missing?null:parseLocal(x.due);
  if (!missing&&!due) throw new InputError('Проверьте дату и время.');
- if(x.repeat!=='none'&&!due) throw new InputError('Для повтора укажите дату и время.');
+ if(x.repeat!=='none'&&!due) throw new InputError('Для повтора укажите время выполнения.');
  return {title,category:x.category,priority:x.priority,repeat:x.repeat,due};
 }
 const months=['января','февраля','марта','апреля','мая','июня','июля','августа','сентября','октября','ноября','декабря'];
@@ -96,8 +142,8 @@ function scheduleParts(s,now){
  // ISO 8601 stamps have the T adjacent to the date's last digit.
  for(const m of s.matchAll(/(?<=\d)[тt](\d{1,3}):(\d{1,3})(?![\d:])/giu))rawTimes.push({m,h:m[1],min:m[2]});
  for(const m of s.matchAll(/(?<![\p{L}\d])(\d{1,2})\s*ч(?:аса|асов|ас)?\s*(\d{2})(?:\s*минут\p{L}*)?(?![\p{L}\d])/gu))rawTimes.push({m,h:m[1],min:m[2]});
- const hours={час:1,...relativeWords,одиннадцать:11,двенадцать:12};
- for(const m of s.matchAll(/(?<!\p{L})в\s+(\d{1,2}|час|один|два|две|три|четыре|пять|шесть|семь|восемь|девять|десять|одиннадцать|двенадцать)(?:\s+час(?:а|ов)?)?\s+(утра|дня|вечера|ночи)(?!\p{L})/gu)){
+ const hours={час:1,часа:1,часу:1,...relativeWords,двух:2,двум:2,трех:3,трем:3,четырех:4,четырем:4,пяти:5,шести:6,семи:7,восьми:8,девяти:9,десяти:10,одиннадцать:11,одиннадцати:11,двенадцать:12,двенадцати:12};
+ for(const m of s.matchAll(/(?<!\p{L})(?:в|до|к)\s+(\d{1,2}|час(?:а|у)?|один|два|две|двух|двум|три|трех|трем|четыре|четырех|четырем|пять|пяти|шесть|шести|семь|семи|восемь|восьми|девять|девяти|десять|десяти|одиннадцать|одиннадцати|двенадцать|двенадцати)(?:\s+час(?:а|ов)?)?\s+(утра|дня|вечера|ночи)(?!\p{L})/gu)){
   let h=hours[m[1]]??Number(m[1]);
   if(h<1||h>12)throw new InputError('Проверьте время и часть дня.');
   if(m[2]==='дня'||m[2]==='вечера')h=h%12+12;
@@ -105,7 +151,7 @@ function scheduleParts(s,now){
   rawTimes.push({m,h:String(h),min:'00'});
  }
  for(const m of dottedClocks)rawTimes.push({m,h:m[1],min:m[3]});
- if(!rawTimes.length&&(seenDates.length||datePairs.length)){
+ if(!rawTimes.length&&(seenDates.length||datePairs.length||/ежедневно|по будням|еженедельно|ежемесячно|кажд\p{L}*\s/u.test(s))){
   const m=/(?<!\p{L})(?:в|к|до)\s+(\d{1,3})(?:\s*ч(?:ас(?:а|ов)?)?)?(?=\s*(?:[,.!?;]|$))(?![\d./:])/u.exec(s);
   if(m)rawTimes.push({m,h:m[1],min:'00'});
  }
@@ -217,13 +263,21 @@ export function infer(input,now=Date.now(),categories=cats) {
  if(rel&&(!Number.isSafeInteger(rel.amount)||rel.amount<1||rel.amount>999))
   throw new InputError('Проверьте интервал после «через»: укажите число от 1 до 999.');
  if(rel){let factor=/^мин/u.test(rel.unit)?1:/^час/u.test(rel.unit)?60:/^нед/u.test(rel.unit)?10080:1440;due=Math.floor((now+rel.amount*factor*min)/min)*min;}
- let repeat=/кажд\S*\s+(?:день|ежеднев)|ежедневно/u.test(s)?'daily':/по будням/u.test(s)?'weekdays':/кажд\S*\s+месяц|ежемесячно/u.test(s)?'monthly':/кажд\S*\s+недел|еженедельно|кажд\S*\s+(?:понедельник|вторник|сред|четверг|пятниц|суббот|воскресень)/u.test(s)?'weekly':'none';
- if(!due&&hasTime&&(repeat==='daily'||repeat==='weekdays'||repeat==='weekly'||repeat==='monthly')){
-   due=parseLocal(t.slice(0,10)+'T'+at);
-   if(due<now)due+=day;
-   if(repeat==='weekdays')while([0,6].includes(new Date(due+msk).getUTCDay()))due+=day;
+ const weekday=weekForms.findIndex(p=>p.test(s));
+ const weekly=/кажд\S*\s+недел|еженедельно/u.test(s)||weekday>=0&&/кажд\p{L}*\s/u.test(s);
+ const repeat=/кажд\S*\s+(?:день|ежеднев)|ежедневно/u.test(s)?'daily':/по будням/u.test(s)?'weekdays':/кажд\S*\s+месяц|ежемесячно/u.test(s)?'monthly':weekly?'weekly':'none';
+ let rule=null;
+ if(repeat!=='none'){
+  if(!hasTime)throw new InputError('Для повтора укажите время. Например: «по будням до 22:00».');
+  if(rel)throw new InputError('Для повтора укажите время суток, а не «через…».');
+  const monthDate=/(?:^|\s)(\d{1,2})(?:-го|\s+числа)(?!\p{L}|\d)/u.exec(s);
+  if(monthDate&&repeat==='monthly')matched.push(span(monthDate));
+  rule=makeRule(repeat,{time:at,weekday:weekday>=0?weekday:date?new Date(parseLocal(date+'T12:00')+msk).getUTCDay():null,monthDay:monthDate?+monthDate[1]:date?+date.slice(8,10):null});
+  due=scheduledDue(repeat,rule,now);
+  if(!due)throw new InputError('Проверьте расписание повтора.');
+  for(const ptn of [/по будням/gu,/ежедневно|еженедельно|ежемесячно/gu,/кажд\p{L}*\s+(?:день|неделю|месяц)/gu])
+   for(const m of s.matchAll(ptn))matched.push(span(m));
  }
- if(!due&&repeat!=='none')throw new InputError('Для повторяющейся задачи укажите время или дату первого срока.');
  if(!due&&hasTime)throw new InputError('К этому времени нужен день. Напишите, например, «сегодня в 15:30».');
  title=draftTitle(title,s,metadata,matched,Boolean(due));
  let content=stripSpans(s,matched)
@@ -234,7 +288,7 @@ export function infer(input,now=Date.now(),categories=cats) {
   .split(/[^\p{L}\p{N}]+/u).filter(w=>w&&!/^(?:в|к|на|до|за|по|сегодня|завтра|послезавтра|личное|работа|досуг|марлины|паникеры|стартроны|важно|очень|срочно|дедлайн|кажд[а-я]*|ежедневно|будням|понедельник|вторник|среду|четверг|пятницу|субботу|воскресенье)$/iu.test(w)).join(' ');
  if(!/[\p{L}\p{N}\p{Extended_Pictographic}]/u.test(title)||(!content&&!/\p{Extended_Pictographic}/u.test(title)))throw new InputError('Кроме срока и категории напишите, что нужно сделать.');
  if(title.length>300)throw new InputError('Сократите название задачи до 300 знаков.');
- return {title,category,priority,repeat,due};
+ return {title,category,priority,repeat,due,...(rule?{rule}:{})};
 }
 export function nextDue(t,repeat,anchorDay=null) {
  if(repeat==='daily')return t+day;
@@ -250,7 +304,11 @@ export function nextDue(t,repeat,anchorDay=null) {
 }
 export function updateTask(t,f,now){
  const moved=t.due!==f.due;
- const reset=moved||t.repeat!==f.repeat;
+ const rule=ruleFor(t);
+ const reset=moved||(Object.hasOwn(f,'repeat')&&t.repeat!==f.repeat);
+ // A manual move affects this occurrence, not the underlying recurring schedule.
+ if(!Object.hasOwn(f,'repeat')&&moved&&rule)t.rule=rule;
+ if(f.repeat==='none')delete t.rule;
  if(moved&&Number.isFinite(t.due)&&t.due<=now){
   t.lastMissedDue=t.due;
  }
@@ -273,7 +331,7 @@ export function pendingDraft(d,id,now){
 }
 export function complete(t, expected, now) {
  if(t.done||t.occ!==expected)return false;
- const n=t.due&&nextDue(t.due,t.repeat,t.anchorDay);
+ const n=t.due&&(t.rule?scheduledDue(t.repeat,t.rule,Math.max(t.due,now)):nextDue(t.due,t.repeat,t.anchorDay));
  if(n){t.due=n;t.rev++;t.occ++;t.created=now;delete t.lastMissedDue;}
  else{t.done=true;t.completed=now;}
  return true;
@@ -309,7 +367,10 @@ export function upcomingDays(items,now){
 }
 export const laterTasks=(items,now)=>sortCategory(items.filter(t=>!t.done&&Number.isFinite(t.due)&&local(t.due).slice(0,10)>local(now+2*day).slice(0,10)));
 export const today=(t,now)=>!t.done&&t.due!==null&&local(t.due).slice(0,10)===local(now).slice(0,10);
-export const newTask=(f,id,now)=>({...f,id,created:now,occ:1,rev:1,done:false,anchorDay:f.due?+local(f.due).slice(8,10):null});
+export const newTask=(f,id,now)=>{
+ const due=f.rule&&f.due<=now?scheduledDue(f.repeat,f.rule,now):f.due;
+ return {...f,due,id,created:now,occ:1,rev:1,done:false,anchorDay:f.rule?.monthDay??(due?+local(due).slice(8,10):null)};
+};
 export function reminder(t,now) {
  if(t.done||t.due===null||quiet(now))return null;
  const n=Math.floor(now/min);

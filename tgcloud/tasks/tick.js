@@ -4,6 +4,14 @@ import { mutate, read } from '../lib/storage.js';
 import { local, quiet, reminder, userCategories } from '../lib/core.js';
 import { kb, appButton, digest, reminderKeyboard, missedMoveLine, bold, compose, taskText } from '../lib/messages.js';
 import { reminderLine } from '../lib/reminder-voice.js';
+const releaseId='recurrence-and-reschedule-v21';
+const releaseNews=[
+ 'Олег теперь называется «Олег Ассистент». Ссылка та же.',
+ 'Для повторов только расписание и время, дату посчитаю сам.',
+ 'Срок можно перенести из напоминания. Если он сорван, отметка остаётся, а напоминания идут по новому сроку.',
+ 'Фразы вроде «до понедельника 21.00» распознаются. Срок и категория не дублируются в названии, а черновик можно исправить.',
+ 'На главной задачи разделены на сегодня, завтра и послезавтра. Остальные — в «Позже».'
+].join('\n• ');
 const nightPrompt='Какие задачи поставим, чтобы в ближайшее время получить новые результаты?';
 async function once(user,key,now,make){
  const send=await mutate(user,d=>{
@@ -15,10 +23,11 @@ async function once(user,key,now,make){
   return spec;
  });
  if(!send)return;
- try{await api.sendMessage({chat_id:user,parse_mode:'HTML',...send});}
+ const {release,...payload}=send;
+ try{await api.sendMessage({chat_id:user,parse_mode:'HTML',...payload});}
  catch(e){
   // Retry only explicit Telegram flood-control refusals. Ambiguous failures could have delivered.
-  if(e?.parameters?.retry_after)await mutate(user,d=>{delete d.delivered[key];});
+  if(e?.parameters?.retry_after)await mutate(user,d=>{delete d.delivered[key];if(release&&d.lastReleaseDigest===release)delete d.lastReleaseDigest;});
   console.error('Notification delivery failed',e?.error_code??'transport');
  }
 }
@@ -27,7 +36,14 @@ async function tickUser(input,user,now){
  const [day,hm]=local(now).split('T');
  const h=Number(hm.slice(0,2)), minute=Number(hm.slice(3)), mins=60*h+minute;
  const button=appButton(), plan=appButton(true);
- if(input?.daily==='morning'||(mins>=540&&mins<545))await once(user,'morning:'+day,now,live=>({text:digest(live,now),...(button?{reply_markup:kb([button])}:{})}));
+ if(input?.daily==='morning'||(mins>=540&&mins<545))await once(user,'morning:'+day,now,live=>{
+  let release;
+  const block=live.lastReleaseDigest===releaseId?'':'\n\n'+bold('Что нового')+'\n'+bold('• '+releaseNews);
+  let rows=12,text=digest(live,now,rows)+block;
+  while(text.length>4096&&rows>2){rows-=2;text=digest(live,now,rows)+block;}
+  if(block&&text.length<=4096)live.lastReleaseDigest=release=releaseId;
+  return {text,release,...(button?{reply_markup:kb([button])}:{})};
+ });
  if(input?.daily==='evening'||(mins>=1290&&mins<1295))await once(user,'evening:'+day,now,()=>({text:bold(nightPrompt),...(plan?{reply_markup:kb([plan])}:{})}));
  if(input?.daily)return;
  let count=0;

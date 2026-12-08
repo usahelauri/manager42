@@ -194,3 +194,8 @@
 .later-tasks[open] {padding-bottom:8px;}
 .deep-notice {padding:8px 12px;border-radius:8px;margin-bottom:12px;background:var(--surface);}
 #moveTaskName {font-weight:600;overflow-wrap:anywhere;}
+
+#ruleFields{display:grid;gap:8px}
+#ruleFields input,#ruleFields select{width:100%;min-width:0}
+#ruleHint{font-size:13px;color:var(--secondary);margin:0}
+#form .cols #clear{align-self:end}

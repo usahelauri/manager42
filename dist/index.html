@@ -26,8 +26,13 @@
 <p id="moveTaskName" hidden></p>
 <label data-full-field>Что нужно сделать?<textarea id="title" rows="3" maxlength="300" required placeholder="Например, обновить прайс"></textarea></label>
 <div class="cols" data-full-field><label>Категория<select id="category" required></select></label><label>Важность<select id="priority" required></select></label></div>
-<label>Дедлайн<input type="datetime-local" id="due"></label>
 <div class="cols" data-full-field><label>Повтор<select id="repeat"></select></label><button id="clear" class="minor" type="button">Убрать срок</button></div>
+<label id="dueField">Дедлайн<input type="datetime-local" id="due"></label>
+<div id="ruleFields" hidden><div class="cols">
+<label id="ruleWeekField" hidden>День недели<select id="ruleWeek"><option value="">Выберите день</option></select></label>
+<label id="ruleMonthField" hidden>Число месяца<select id="ruleMonth"><option value="">Выберите число</option></select></label>
+<label>Выполнить до<input type="time" id="ruleTime" step="60"></label>
+</div><p id="ruleHint">Ближайшую дату «Олег» рассчитает сам.</p></div>
 <p id="error" role="alert"></p>
 <button class="primary" type="submit" id="save">Сохранить</button>
 </form></dialog>

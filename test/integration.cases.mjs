@@ -204,7 +204,7 @@ test('Telegram rejects incomplete and invalid capture, formats a genuine draft, 
    ['Позвонить 31.02.2027 в 12:00',/Такой даты нет/],
    ['Позвонить завтра в 24:80',/Проверьте время/],
    ['Позвонить в 13:15',/нужен день/],
-   ['Помыть посуду каждый день',/повторяющейся задачи/],
+   ['Помыть посуду каждый день',/Для повтора укажите время/],
    ['Позвонить завтра через 30 минут',/один срок/]
   ];
   for(const [i,[text,error]] of errors.entries()){
@@ -336,4 +336,25 @@ test('draft edit deep link is private, prefilled and saves the corrected task ex
   assert.equal(saved[0].due,parseLocal('2026-12-09T16:00'));assert.equal(saved[0].priority,'yellow');
   await assert.rejects(app({action:'getDraft',id},ctx),/черновик уже закрыт/);
  } finally {Date.now=old;}
+});
+test('weekly rule survives a one-off move; update is bundled once with morning digest',async()=>{
+ reset();const old=Date.now;
+ try{
+  Date.now=()=>parseLocal('2026-12-11T08:55');
+  let d=await app({action:'create',nonce:'rule-without-date',task:{title:'Проверить склад',category:'personal',priority:'green',repeat:'weekly',rule:{time:'22:00',weekday:5}}},ctx);
+  let t=d.items[0];assert.equal(t.due,parseLocal('2026-12-11T22:00'));
+  Date.now=()=>parseLocal('2026-12-11T09:00');await tick({daily:'morning'});await tick({daily:'morning'});
+  assert.equal(sent.length,1);assert.match(sent[0].text,/План на 11\.12/);assert.match(sent[0].text,/Что нового/);
+  Date.now=()=>parseLocal('2026-12-11T21:00');await tick({daily:'evening'});
+  assert.doesNotMatch(sent.at(-1).text,/Что нового/);
+  d=await app({action:'reschedule',id:t.id,occ:t.occ,rev:t.rev,due:'2026-12-12T20:00'},ctx);
+  t=d.items.find(x=>x.id===t.id);
+  d=await app({action:'edit',id:t.id,occ:t.occ,rev:t.rev,task:{title:'Проверить склад и лёд',category:'personal',priority:'green',repeat:'weekly',rule:{time:'22:00',weekday:5}}},ctx);
+  t=d.items.find(x=>x.id===t.id);assert.equal(t.due,parseLocal('2026-12-12T20:00'));
+  Date.now=()=>parseLocal('2026-12-12T09:00');await tick({daily:'morning'});
+  assert.doesNotMatch(sent.at(-1).text,/Что нового/);
+  Date.now=()=>parseLocal('2026-12-12T19:58');
+  d=await app({action:'done',id:t.id,occ:t.occ},ctx);
+  assert.equal(d.items.find(x=>x.id===t.id).due,parseLocal('2026-12-18T22:00'));
+ }finally{Date.now=old;}
 });

@@ -1,4 +1,4 @@
-import {cats,themes,profileState,changePreference,userCategories,sortCategory,levels,repeats,local,taskFields,newTask,finishTask,removeCompleted,finishedLate,upcomingDays,isLate,laterTasks,updateTask,parseLocal} from './core.js';
+import {cats,themes,profileState,changePreference,userCategories,sortCategory,levels,repeats,local,taskFields,newTask,finishTask,removeCompleted,finishedLate,upcomingDays,isLate,laterTasks,updateTask,parseLocal,ruleFor,weekdayNames,scheduledDue} from './core.js';
 const $=s=>document.querySelector(s), root=$('#content'), editor=$('#editor'), form=$('#form');
 const deleteDialog=$('#deleteDialog');
 let deleting=null;
@@ -8,6 +8,9 @@ let state={items:[],now:Date.now()}, active='today', group=null, editing=null, n
 const mk=(tag,cls,txt)=>{const x=document.createElement(tag);if(cls)x.className=cls;if(txt!==undefined)x.textContent=txt;return x;};
 const btn=(txt,fn,cls)=>{const b=mk('button',cls,txt);b.type='button';b.onclick=fn;return b;};
 function options(id,map){const m=$(id);for(const [k,v] of Object.entries(map)){const o=mk('option',null,v);o.value=k;m.append(o);}}
+options('#ruleWeek',Object.fromEntries([1,2,3,4,5,6,0].map((n,i)=>['day'+i,weekdayNames[n]])));
+for(const o of $('#ruleWeek').options)if(o.value)o.value=String(([1,2,3,4,5,6,0])[+o.value.slice(3)]);
+options('#ruleMonth',Object.fromEntries(Array.from({length:31},(_,i)=>[String(i+1),String(i+1)])));
 options('#category',cats);options('#theme',themes);options('#tourTheme',themes);options('#priority',levels);options('#repeat',repeats);
 function preview(input){
  const list=JSON.parse(localStorage.getItem(key)||'[]'), now=Date.now();
@@ -18,10 +21,10 @@ function preview(input){
   return profileState(prefs,now);
  }
  if(input.action==='create'){
-  if(!list.some(t=>t.id===input.nonce))list.push(newTask(taskFields(input.task,userCategories(prefs)),input.nonce,now));
+  if(!list.some(t=>t.id===input.nonce))list.push(newTask(taskFields(input.task,userCategories(prefs),now),input.nonce,now));
  }else if(input.action==='edit'){
   const t=list.find(t=>t.id===input.id);if(!t||t.done||t.occ!==input.occ||t.rev!==input.rev)throw Error('Задача изменилась.');
-  const f=taskFields(input.task,userCategories(prefs));
+  const f=taskFields(input.task,userCategories(prefs),now,t);
   updateTask(t,f,now);
  }else if(input.action==='reschedule'){
   const t=list.find(t=>t.id===input.id), due=parseLocal(input.due);
@@ -176,6 +179,32 @@ $('#deleteTask').onclick=async()=>{
  }catch(e){$('#deleteError').textContent=e.message;}
  finally{loading=false;$('#deleteTask').disabled=$('#keepTask').disabled=false;}
 };
+const readRule=()=>({time:$('#ruleTime').value,weekday:$('#ruleWeek').value,monthDay:$('#ruleMonth').value});
+function refreshRule(){
+ const repeat=$('#repeat').value, moving=formMode==='move', repeating=!moving&&repeat!=='none';
+ $('#dueField').hidden=repeating;$('#due').disabled=repeating;$('#due').required=moving;
+ $('#ruleFields').hidden=!repeating;$('#ruleTime').disabled=!repeating;$('#ruleTime').required=repeating;
+ $('#ruleWeekField').hidden=!repeating||repeat!=='weekly';$('#ruleWeek').disabled=$('#ruleWeekField').hidden;$('#ruleWeek').required=!$('#ruleWeek').disabled;
+ $('#ruleMonthField').hidden=!repeating||repeat!=='monthly';$('#ruleMonth').disabled=$('#ruleMonthField').hidden;$('#ruleMonth').required=!$('#ruleMonth').disabled;
+ $('#clear').hidden=moving||repeating;
+ if(repeating){
+  let due=null;
+  try{
+   const rule=readRule(), original=ruleFor(editing);
+   const same=editing?.repeat===repeat&&rule.time===original?.time&&(repeat!=='weekly'||String(original.weekday)===rule.weekday)&&(repeat!=='monthly'||String(original.monthDay)===rule.monthDay);
+   if(same)due=editing.due;
+   else if(rule.time&&(repeat!=='weekly'||rule.weekday!=='')&&(repeat!=='monthly'||rule.monthDay!==''))
+    due=scheduledDue(repeat,{time:rule.time,weekday:Number(rule.weekday),monthDay:Number(rule.monthDay)},state.now);
+  }catch{}
+  const format=due?new Intl.DateTimeFormat('ru-RU',{timeZone:'Europe/Moscow',day:'numeric',month:'long',hour:'2-digit',minute:'2-digit'}).format(due):null;
+  $('#ruleHint').textContent=format?'Ближайший срок: '+format+(repeat==='monthly'?' · если такого числа нет, в последний день месяца.':''):'Ближайшую дату «Олег» рассчитает сам.';
+ }
+}
+for(const id of ['#ruleTime','#ruleWeek','#ruleMonth'])$(id).onchange=refreshRule;
+$('#repeat').onchange=()=>{
+ if(!$('#ruleTime').value&&$('#due').value)$('#ruleTime').value=$('#due').value.slice(11);
+ refreshRule();
+};
 function openForm(d=null,c=null,mode='task',draft=null){
  if(loading||editor.open)return;
  editing=d;formMode=mode;draftId=draft;
@@ -190,14 +219,19 @@ function openForm(d=null,c=null,mode='task',draft=null){
  $('#error').textContent='';$('#editorTitle').textContent=moving?'Перенести дедлайн':mode==='draft'?'Исправить черновик':d?'Изменить задачу':'Новая задача';
  $('#title').value=d?.title??'';$('#category').value=d?.category??c??group??'personal';
  $('#priority').value=d?.priority??'green';$('#due').value=d?.due?local(d.due):'';$('#repeat').value=d?.repeat??'none';
- editor.showModal();
+ const rule=ruleFor(d);
+ $('#ruleTime').value=rule?.time??(d?.due?local(d.due).slice(11):'');
+ $('#ruleWeek').value=rule?.weekday!=null?String(rule.weekday):'';
+ $('#ruleMonth').value=rule?.monthDay!=null?String(rule.monthDay):'';
+ refreshRule();editor.showModal();
  if(moving)$('#due').focus();
 }
 form.onsubmit=async e=>{
  e.preventDefault();if(loading)return;loading=true;$('#save').disabled=true;$('#error').textContent='';
  try{
   const task={title:$('#title').value,category:$('#category').value,priority:$('#priority').value,repeat:$('#repeat').value,due:$('#due').value};
-  if(formMode!=='move')taskFields(task,state.categories??cats);
+  if(formMode!=='move'&&task.repeat!=='none'){task.rule=readRule();delete task.due;}
+  if(formMode!=='move')taskFields(task,state.categories??cats,state.now,formMode==='task'?editing:null);
   const action=formMode==='move'?'reschedule':formMode==='draft'?'saveDraft':editing?'edit':'create';
   state=await call({action,id:draftId??editing?.id,occ:editing?.occ,rev:editing?.rev,nonce,task,due:task.due});editor.close();render();
   if(action==='saveDraft'||action==='reschedule')notice(action==='saveDraft'?'Задача сохранена.':'Срок перенесён.');
@@ -205,7 +239,7 @@ form.onsubmit=async e=>{
 };
 $('.close').onclick=()=>{if(!loading)editor.close();};
 editor.addEventListener('cancel',e=>{if(loading)e.preventDefault();});
-$('#clear').onclick=()=>{$('#due').value='';$('#repeat').value='none';};
+$('#clear').onclick=()=>{$('#due').value='';$('#repeat').value='none';refreshRule();};
 $('#add').onclick=()=>openForm(null,active==='categories'?group:null);
 for(const b of document.querySelectorAll('#nav button'))b.onclick=()=>{active=b.dataset.view;render();};
 const settings=$('#settingsDialog'), tour=$('#tourDialog'), catForm=$('#categoryForm');

@@ -51,7 +51,7 @@ test('today and no-date tasks respect Moscow midnight',()=>{
  assert.equal(today(t,time('2026-12-15T00:01')),true);
  const u=make({due:''});
  assert.equal(reminder(u,time('2026-12-16T00:01')),null);
- assert.throws(()=>taskFields({...base,repeat:'daily',due:''}),/дату/);
+ assert.throws(()=>taskFields({...base,repeat:'daily',due:''}),/время/);
 });
 test('category sorting defaults to nearest deadline and is a per-profile preference',()=>{
  const tasks=[{id:'later',priority:'red',due:50},{id:'soon',priority:'green',due:30},{id:'none',priority:'yellow',due:null},{id:'another',priority:'red',due:40}];
@@ -111,4 +111,19 @@ test('draft titles remove detached category and due fields without removing mean
  assert.equal(custom.category,'extra');assert.equal(custom.title,'позвонить Мише');
  assert.equal(infer('Дизайн нового меню',now).title,'Дизайн нового меню');
  assert.equal(infer('Распечатать макет',now).title,'Распечатать макет');
+});
+test('recurring forms and spoken tasks calculate daily, weekdays, weekly and monthly deadlines from the rule',()=>{
+ const now=time('2026-12-11T22:01');
+ const field=(repeat,rule)=>taskFields({...base,due:undefined,repeat,rule},cats,now);
+ assert.equal(local(field('daily',{time:'22:00'}).due),'2026-12-12T22:00');
+ assert.equal(local(field('weekdays',{time:'22:00'}).due),'2026-12-14T22:00');
+ assert.equal(local(field('weekly',{time:'22:00',weekday:'2'}).due),'2026-12-15T22:00');
+ assert.equal(local(field('weekly',{time:'22:00',weekday:'0'}).due),'2026-12-13T22:00');
+ assert.equal(local(taskFields({...base,repeat:'monthly',rule:{time:'16:00',monthDay:'31'}},cats,time('2027-02-01T10:00')).due),'2027-02-28T16:00');
+ assert.throws(()=>field('weekly',{time:'22:00',weekday:''}),/день недели/);
+ assert.throws(()=>field('monthly',{time:'22:00',monthDay:''}),/число месяца/);
+ const daily=infer('Каждый день пройти 1200 шагов до десяти вечера',now);
+ assert.equal(daily.title,'пройти 1200 шагов');assert.equal(local(daily.due),'2026-12-12T22:00');
+ assert.equal(local(infer('По будням проверить остатки до 22',now).due),'2026-12-14T22:00');
+ assert.equal(local(infer('Каждый месяц 15-го отправить отчёт до 22:00',now).due),'2026-12-15T22:00');
 });
