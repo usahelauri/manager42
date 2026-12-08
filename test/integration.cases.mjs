@@ -8,6 +8,7 @@ const {default:callback}=await import('../tgcloud/handlers/callback_query.js');
 const {default:app}=await import('../tgcloud/endpoints/tasks.js');
 const {default:tick}=await import('../tgcloud/tasks/tick.js');
 const {parseLocal}=await import('../tgcloud/lib/core.js');
+const {bold}=await import('../tgcloud/lib/messages.js');
 const owner=314159, ctx={initData:{user:{id:owner}}}, chat={id:owner,type:'private'};
 const click=(data)=>callback({id:'cb',from:{id:owner},message:{chat,message_id:7},data});
 test('bot drafts require confirmation, repeat callback does not duplicate, app edits and completes, nonowner denied',async()=>{
@@ -107,7 +108,8 @@ test('private scheduled reminders escalate by priority and rotate after the dead
    assert.equal(out.length,3);
    for(const t of items){
     const m=out.find(m=>m.text.includes(t.title));
-    assert.equal(lastLine(m),reminderLine(t,{lead}));
+    assert.equal(lastLine(m),bold(reminderLine(t,{lead})));
+    assert.equal(m.parse_mode,'HTML');
     assert.equal(m.reply_markup.inline_keyboard[0][0].callback_data,'done:'+t.id+':1');
     assert.equal(m.chat_id,owner);
    }
@@ -161,7 +163,7 @@ test('allowlisted accounts do not share tasks, drafts, categories, theme, onboar
   assert.deepEqual(o.items.map(t=>t.title),['Личное владельца']);
   assert.equal(o.categories[cat],undefined);assert.equal(o.theme,'neutral');assert.equal(o.tutorialDone,false);
   await tick({});
-  const alerts=sent.filter(m=>m.text.startsWith('Напоминание'));
+  const alerts=sent.filter(m=>m.text.startsWith('<b>Напоминание'));
   assert.equal(alerts.length,2);
   assert.match(alerts.find(m=>m.chat_id===owner).text,/Личное владельца/);
   assert.match(alerts.find(m=>m.chat_id===guest).text,/Личное гостя/);
@@ -181,8 +183,63 @@ test('morning digest includes active drafts without deadlines, omitting complete
   const profile=await create('done-no-due-01','Закрыто без срока');
   await app({action:'done',id:profile.items[1].id,occ:profile.items[1].occ},ctx);
   await tick({daily:'morning'});
-  assert.match(sent[0].text,/Назначить дедлайн · 1\n• Назначить встречу/);
+  assert.match(sent[0].text,/<b>Назначить дедлайн · 1<\/b>\n\n<i>• Назначить встречу<\/i>/);
   assert.doesNotMatch(sent[0].text,/Закрыто без срока/);
   assert.doesNotMatch(digest({items:[]},Date.now()),/Назначить дедлайн/);
  }finally{Date.now=orig;}
+});
+
+test('Telegram rejects incomplete and invalid capture, formats a genuine draft, and saves only once',async()=>{
+ reset();
+ const old=Date.now;
+ try{
+  Date.now=()=>parseLocal('2026-12-08T12:00');
+  const msg=(message_id,text)=>message({chat,from:{id:owner},message_id,text});
+  await msg(20,'/start');
+  assert.match(sent.at(-1).text,/<b>Привет/);assert.match(sent.at(-1).text,/Церемониться с вами не буду/);
+  const errors=[
+   ['',/что нужно сделать/],
+   ['Личное, завтра 12:00',/что нужно сделать/],
+   ['Позвонить 31.02.2027 в 12:00',/Такой даты нет/],
+   ['Позвонить завтра в 24:80',/Проверьте время/],
+   ['Позвонить в 13:15',/нужен день/],
+   ['Помыть посуду каждый день',/повторяющейся задачи/],
+   ['Позвонить завтра через 30 минут',/один срок/]
+  ];
+  for(const [i,[text,error]] of errors.entries()){
+   await msg(21+i,text);assert.match(sent.at(-1).text,error);
+   assert.equal(sent.at(-1).reply_markup,undefined);
+   await click('confirm:'+(21+i));
+  }
+  assert.deepEqual((await app({action:'list'},ctx)).items,[]);
+  await msg(40,'Личное, сравнить A < B & C > D завтра в 15:30');
+  assert.equal(sent.at(-1).parse_mode,'HTML');
+  assert.match(sent.at(-1).text,/<b>Проверьте перед сохранением.<\/b>\n\n\n<i>Задача: .*A &lt; B &amp; C &gt; D завтра в 15:30/);
+  await click('confirm:40');await click('confirm:40');
+  assert.equal((await app({action:'list'},ctx)).items.length,1);
+ }finally{Date.now=old;}
+});
+test('form validates dates and enum values; stale edits do not overwrite and repeated save does not duplicate',async()=>{
+ reset();
+ const task={title:'Проверить поставку',category:'market',priority:'green',repeat:'none',due:'2026-12-09T15:00'};
+ const send=(data,nonce='valid-task-nonce')=>app({action:'create',nonce,task:{...task,...data}},ctx);
+ await assert.rejects(app(null,ctx),/прочитать действие/);
+ await assert.rejects(send({due:'2026-02-31T12:00'}),/дату и время/);
+ await assert.rejects(send({due:0}),/дату и время/);
+ await assert.rejects(send({title:'???'}),/Введите задачу/);
+ await assert.rejects(send({category:'missing'}),/категорию/);
+ await assert.rejects(send({due:null,repeat:'daily'}),/Для повтора/);
+ await assert.rejects(send({},['valid-task-nonce']),/Повторите сохранение/);
+ const first=(await send({})).items[0];
+ assert.equal((await send({})).items.length,1);
+ await app({action:'edit',id:first.id,rev:first.rev,occ:first.occ,task:{...task,title:'Уточнить поставку'}},ctx);
+ await assert.rejects(app({action:'edit',id:first.id,rev:first.rev,occ:first.occ,task},ctx),/Задача изменилась/);
+ assert.equal((await app({action:'list'},ctx)).items[0].title,'Уточнить поставку');
+});
+test('maximum morning report stays within Telegram text limit',async()=>{
+ const {digest}=await import('../tgcloud/lib/messages.js');
+ const now=parseLocal('2026-12-08T08:00'), due=parseLocal('2026-12-08T10:00'), late=parseLocal('2026-12-07T10:00');
+ const data={items:Array.from({length:250},(_,i)=>({title:'&'.repeat(98),due:i%3===0?due:i%3===1?late:null,created:now,done:false}))};
+ const raw=digest(data,now).replace(/<\/?[bi]>/gu,'').replace(/&amp;/gu,'&');
+ assert.ok(raw.length<4096);
 });

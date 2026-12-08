@@ -1,12 +1,13 @@
 import { api } from 'sdk';
 import { allowed } from '../lib/config.js';
 import { finishTask, newTask } from '../lib/core.js';
+import { bold } from '../lib/messages.js';
 import { mutate } from '../lib/storage.js';
 export default async function(q){
- const user=q.from?.id;
+ const user=q?.from?.id;
  if(!allowed(user)||q.message?.chat?.type!=='private'||q.message.chat.id!==user)return;
  const m=/^(confirm|again|done):([\d]+)(?::([\d]+))?$/.exec(q.data??'');
- if(!m)return;
+ if(!m||(m[1]==='done')!==Boolean(m[3])||typeof q.id!=='string')return;
  const [,op,id,occ]=m, now=Date.now();
  const result=await mutate(user,d=>{
    if(op==='done'){
@@ -23,5 +24,5 @@ export default async function(q){
  await api.answerCallbackQuery({callback_query_id:q.id,text:result});
  if(result==='Слишком много открытых задач.')return;
  try{await api.editMessageReplyMarkup({chat_id:user,message_id:q.message.message_id,reply_markup:{inline_keyboard:[]}});}catch{}
- if(op==='confirm'&&result==='Задача сохранена.')await api.sendMessage({chat_id:user,text:result});
+ if(op==='confirm'&&result==='Задача сохранена.')await api.sendMessage({chat_id:user,text:bold(result),parse_mode:'HTML'});
 }

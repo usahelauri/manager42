@@ -2,14 +2,15 @@ export const cats={personal:'Личное',shots:'Шотские задачи',m
 export const simpleCats={personal:'Личное',work:'Работа',leisure:'Досуг'};
 export const themes={neutral:'Нейтральная',race:'Скорость',wall:'Финансы',mafia:'Сицилия'};
 export const userCategories=(d,legacy=true)=>({...legacy?cats:simpleCats,...d?.categories});
+export class InputError extends Error {}
 const normalized=x=>x.toLowerCase().replace(/ё/gu,'е');
 export function setCategory(d,id,value,legacy=true){
  const name=typeof value==='string'?value.trim().replace(/\s+/gu,' '):'';
- if(!name||name.length>40||/[\u0000-\u001f\u007f]/u.test(name))throw Error('Введите название до 40 знаков.');
+ if(!name||name.length>40||/[\u0000-\u001f\u007f]/u.test(name))throw new InputError('Введите название до 40 знаков.');
  const list=userCategories(d,legacy);
- if(Object.entries(list).some(([k,v])=>k!==id&&normalized(name)===normalized(v)))throw Error('Категория с таким названием уже есть.');
- if(id!=null&&!Object.hasOwn(list,id))throw Error('Категория не найдена.');
- if(id==null&&Object.keys(list).length>=30)throw Error('Можно создать не больше 30 категорий.');
+ if(Object.entries(list).some(([k,v])=>k!==id&&normalized(name)===normalized(v)))throw new InputError('Категория с таким названием уже есть.');
+ if(id!=null&&!choice(list,id))throw new InputError('Категория не найдена.');
+ if(id==null&&Object.keys(list).length>=30)throw new InputError('Можно создать не больше 30 категорий.');
  d.categories??={};
  d.categories[id??('custom-'+crypto.randomUUID())]=name;
 }
@@ -19,7 +20,7 @@ export function profileState(d,now,legacy=true){
 export function changePreference(d,input,legacy=true){
  if(input.action==='saveCategory')setCategory(d,input.id,input.name,legacy);
  else if(input.action==='setTheme'){
-  if(!Object.hasOwn(themes,input.theme))throw Error('Неизвестная тема.');
+  if(!choice(themes,input.theme))throw new InputError('Неизвестная тема.');
   d.theme=input.theme;
  } else if(input.action==='finishTutorial')d.tutorialVersion=2;
  else return false;
@@ -38,25 +39,29 @@ export const parseLocal=(s)=>{
 const choice=(obj,k)=>typeof k==='string'&&Object.hasOwn(obj,k);
 export function taskFields(x,categories=cats) {
  const title=typeof x?.title==='string'?x.title.trim():'';
- if (!title||title.length>300) throw Error('Введите задачу (до 300 знаков).');
- if (!choice(categories,x.category)||!choice(levels,x.priority)||!choice(repeats,x.repeat)) throw Error('Проверьте категорию, важность и повтор.');
- const due=x.due?parseLocal(x.due):null;
- if (x.due&&!due) throw Error('Проверьте дату и время.');
- if(x.repeat!=='none'&&!due) throw Error('Для повтора укажите дату и время.');
+ if (!/[\p{L}\p{N}\p{Extended_Pictographic}]/u.test(title)||title.length>300||/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/u.test(title)) throw new InputError('Введите задачу (до 300 знаков).');
+ if (!choice(categories,x.category)||!choice(levels,x.priority)||!choice(repeats,x.repeat)) throw new InputError('Проверьте категорию, важность и повтор.');
+ const missing=x.due==null||x.due==='';
+ const due=missing?null:parseLocal(x.due);
+ if (!missing&&!due) throw new InputError('Проверьте дату и время.');
+ if(x.repeat!=='none'&&!due) throw new InputError('Для повтора укажите дату и время.');
  return {title,category:x.category,priority:x.priority,repeat:x.repeat,due};
 }
 export function infer(input,now=Date.now(),categories=cats) {
- let title=input.trim();const s=title.toLowerCase().replace(/ё/g,'е');
+ let title=typeof input==='string'?input.trim():'';
+ if(!title)throw new InputError('Напишите, что нужно сделать.');
+ if(title.length>1000)throw new InputError('Сообщение слишком длинное. Отправьте одну задачу до 1000 знаков.');
+ const s=normalized(title);
  const bins=[
  ['personal',/(?:^|\s)(?:личн|семь|мам|пап|друз)/iu],
  ['shots',/шотск|бар[- ]менедж|дегустац|настойк/iu],
  ['market',/маркетн|прайс|пюре|сироп|кордиал/iu],
  ['steel',/столярн|нержав|металлоконструк/iu],
  ['design',/дизайн|слайд|инфографик|логотип|макет/iu]];
- const parts=title.split(/[,;:]/u);
- const label=normalized(parts[0].trim()).replace(/^категория\s*[—-]?\s*/u,'');
+ const first=/^([^,;:]+)[,;:]\s*/u.exec(title);
+ const label=normalized((first?.[1]??title).trim()).replace(/^категория\s*[—-]?\s*/u,'');
  const named=Object.entries(categories).find(([,v])=>normalized(v)===label);
- if(named&&parts.length>1)title=parts.slice(1).join(',').trim()||title;
+ if(named)title=first?title.slice(first[0].length).trim():'';
  const work=/(?:работ[аеуы]|офис|смен[ау]|проект|коллег)/iu.test(s);
  const leisure=/(?:досуг|кино|прогулк|отдых|сходить в парк)/iu.test(s);
  const inferred=bins.find(([,p])=>p.test(s))?.[0];
@@ -68,7 +73,10 @@ export function infer(input,now=Date.now(),categories=cats) {
  const t=local(now);
  const absolute=s.match(/\b(20\d{2})-(\d{2})-(\d{2})\b/u);
  const short=s.match(/(?:^|\s)(\d{1,2})\.(\d{1,2})(?:\.(20\d{2}|\d{2}))?(?=\s|[,.;!?]|$)/u);
- const tim=s.match(/(?:^|\s|т)([01]?\d|2[0-3]):([0-5]\d)(?=\s|[,.;!?]|$)/u);
+ const rawTime=s.match(/(?:^|[\s,;тt])([0-9]{1,3}):([0-9]{1,3})(?=[\s,.;!?]|$)/iu);
+ if(rawTime&&(rawTime[1].length>2||Number(rawTime[1])>23||rawTime[2].length!==2||Number(rawTime[2])>59))
+  throw new InputError('Проверьте время. Напишите, например, «завтра в 15:30».');
+ const tim=rawTime;
  const pad=(v)=>String(v).padStart(2,'0');
  if(absolute) date=absolute[0];
  else if(short){
@@ -89,7 +97,11 @@ export function infer(input,now=Date.now(),categories=cats) {
  }
  const at=tim?pad(tim[1])+':'+tim[2]:'23:59';
  let due=date?parseLocal(date+'T'+at):null;
- const rel=s.match(/через\s+(\d{1,3})\s*(минут\S*|час\S*|дн\S*|день|сут\S*|недел\S*)/u);
+ if(date&&!due)throw new InputError('Такой даты нет. Проверьте день и месяц.');
+ const rel=s.match(/через\s+(\d+)\s*(минут\S*|час\S*|дн\S*|день|сут\S*|недел\S*)/u);
+ if(date&&rel)throw new InputError('Укажите один срок: дату или «через…».');
+ if(rel&&(!Number.isSafeInteger(+rel[1])||+rel[1]<1||+rel[1]>999))
+  throw new InputError('Проверьте интервал после «через»: укажите число от 1 до 999.');
  if (!date&&rel){let factor=/^мин/u.test(rel[2])?1:/^час/u.test(rel[2])?60:/^нед/u.test(rel[2])?10080:1440;due=Math.floor((now+(+rel[1])*factor*min)/min)*min;}
  let repeat=/кажд\S*\s+(?:день|ежеднев)|ежедневно/u.test(s)?'daily':/по будням/u.test(s)?'weekdays':/кажд\S*\s+месяц|ежемесячно/u.test(s)?'monthly':/кажд\S*\s+недел|еженедельно|кажд\S*\s+(?:понедельник|вторник|сред|четверг|пятниц|суббот|воскресень)/u.test(s)?'weekly':'none';
  if(!due&&tim&&(repeat==='daily'||repeat==='weekdays'||repeat==='weekly'||repeat==='monthly')){
@@ -97,10 +109,19 @@ export function infer(input,now=Date.now(),categories=cats) {
    if(due<now)due+=day;
    if(repeat==='weekdays')while([0,6].includes(new Date(due+msk).getUTCDay()))due+=day;
  }
- if(!due) repeat='none';
+ if(!due&&repeat!=='none')throw new InputError('Для повторяющейся задачи укажите время или дату первого срока.');
+ if(!due&&tim)throw new InputError('К этому времени нужен день. Напишите, например, «сегодня в 15:30».');
  // Remove explicit comma-delimited metadata at the beginning, preserving the requested action.
- title=title.replace(/^(?:(?:категория\s*[:—-]?\s*)?(?:личное|шотские(?: задачи)?|маркетные(?: задачи)?|столярные(?: задачи)?|дизайн|марлины|паник[её]ры|стартроны|очень важно|срочно|важно)\s*[,;:]\s*)+/iu,'').trim()||title;
- return {title:title.slice(0,300),category,priority,repeat,due};
+ title=title.replace(/^(?:(?:категория\s*[:—-]?\s*)?(?:личное|шотские(?: задачи)?|маркетные(?: задачи)?|столярные(?: задачи)?|дизайн|марлины|паник[её]ры|стартроны|очень важно|срочно|важно)\s*[,;:]\s*)+/iu,'').trim();
+ const content=normalized(title)
+  .replace(/\b20\d{2}-\d{2}-\d{2}(?:t\d{1,2}:\d{2})?/giu,' ')
+  .replace(/\d{1,2}\.\d{1,2}(?:\.\d{2,4})?/gu,' ')
+  .replace(/\d{1,2}:\d{2}/gu,' ')
+  .replace(/через\s+\d+\s*(?:минут|час|дн|день|сут|недел)[\p{L}]*/gu,' ')
+  .split(/[^\p{L}\p{N}]+/u).filter(w=>w&&!/^(?:в|к|на|до|за|по|сегодня|завтра|послезавтра|личное|работа|досуг|марлины|паникеры|стартроны|важно|очень|срочно|дедлайн|кажд[а-я]*|ежедневно|будням|понедельник|вторник|среду|четверг|пятницу|субботу|воскресенье)$/iu.test(w)).join(' ');
+ if(!content&&!/\p{Extended_Pictographic}/u.test(title))throw new InputError('Кроме срока и категории напишите, что нужно сделать.');
+ if(title.length>300)throw new InputError('Сократите название задачи до 300 знаков.');
+ return {title,category,priority,repeat,due};
 }
 export function nextDue(t,repeat,anchorDay=null) {
  if(repeat==='daily')return t+day;

@@ -1,8 +1,8 @@
 import { api } from 'sdk';
 import { OWNER, accounts } from '../lib/config.js';
 import { mutate, read } from '../lib/storage.js';
-import { local, quiet, reminder, levels } from '../lib/core.js';
-import { kb, appButton, digest, doneKey, when } from '../lib/messages.js';
+import { local, quiet, reminder, userCategories } from '../lib/core.js';
+import { kb, appButton, digest, doneKey, bold, compose, taskText } from '../lib/messages.js';
 import { reminderLine } from '../lib/reminder-voice.js';
 const nightPrompt='Какие задачи поставим, чтобы в ближайшее время получить новые результаты?';
 async function once(user,key,now,make){
@@ -15,7 +15,7 @@ async function once(user,key,now,make){
   return spec;
  });
  if(!send)return;
- try{await api.sendMessage({chat_id:user,...send});}
+ try{await api.sendMessage({chat_id:user,parse_mode:'HTML',...send});}
  catch(e){
   // Retry only explicit Telegram flood-control refusals. Ambiguous failures could have delivered.
   if(e?.parameters?.retry_after)await mutate(user,d=>{delete d.delivered[key];});
@@ -28,7 +28,7 @@ async function tickUser(input,user,now){
  const h=Number(hm.slice(0,2)), minute=Number(hm.slice(3)), mins=60*h+minute;
  const button=appButton(), plan=appButton(true);
  if(input?.daily==='morning'||(mins>=540&&mins<545))await once(user,'morning:'+day,now,live=>({text:digest(live,now),...(button?{reply_markup:kb([button])}:{})}));
- if(input?.daily==='evening'||(mins>=1290&&mins<1295))await once(user,'evening:'+day,now,()=>({text:nightPrompt,...(plan?{reply_markup:kb([plan])}:{})}));
+ if(input?.daily==='evening'||(mins>=1290&&mins<1295))await once(user,'evening:'+day,now,()=>({text:bold(nightPrompt),...(plan?{reply_markup:kb([plan])}:{})}));
  if(input?.daily)return;
  let count=0;
  const queue=d.items.map(x=>[x,reminder(x,now)]).filter(([,e])=>e&&!d.delivered[e.id]).sort(([x,xe],[y,ye])=>Number(ye.late)-Number(xe.late)||x.due-y.due);
@@ -38,7 +38,8 @@ async function tickUser(input,user,now){
    const t=live.items.find(x=>x.id===item.id);
    if(!t||reminder(t,now)?.id!==ev.id)return null;
    const body=ev.late?'🚨 ЧП · КОСМОДЕМЬЯНЕЦ\nДедлайн просрочен':'Напоминание · за '+ev.label;
-   return {text:body+'\n\n'+t.title+'\n'+levels[t.priority]+' · '+when(t.due)+'\n\n'+(user===OWNER?reminderLine(t,ev):ev.late?'Задача ещё открыта. Отметьте её, когда закончите.':'Проверьте, всё ли идёт по плану.'),reply_markup:kb([doneKey(t)])};
+   const voice=user===OWNER?reminderLine(t,ev):ev.late?'Задача ещё открыта. Отметьте её, когда закончите.':'Проверьте, всё ли идёт по плану.';
+   return {text:compose(body,taskText(t,userCategories(live,user===OWNER)),voice),reply_markup:kb([doneKey(t)])};
   });
  }
 }
