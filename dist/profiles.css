@@ -159,3 +159,14 @@
  :root[data-theme="wall"] #add {padding-left:40px;padding-right:83px;}
  :root[data-theme="mafia"] #add {padding-right:65px;}
 }
+
+/* Author theme-wide surfaces use a high-specificity selector; preserve exact category silhouettes. */
+:root[data-theme="wall"] #content .cats button {
+ background:#13291f url("./assets/controls/stock-card.svg") center/100% 100% no-repeat;
+ clip-path:polygon(0 13%,7% 0,100% 0,100% 85%,93% 100%,0 100%);
+}
+:root[data-theme="mafia"] #content .cats button {
+ background:transparent url("./assets/controls/bullet-card.svg") center/100% 100% no-repeat;
+}
+:root[data-theme="wall"] #content .cats button:focus-visible,
+:root[data-theme="mafia"] #content .cats button:focus-visible {outline-offset:-5px;}
