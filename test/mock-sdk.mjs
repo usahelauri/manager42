@@ -1,6 +1,6 @@
-export const sent=[];
+export const sent=[], edited=[];
 const rows=new Map();
-export const reset=()=>{rows.clear();sent.length=0;};
+export const reset=()=>{rows.clear();sent.length=0;edited.length=0;};
 const method={primaryKey(){return this;},notNull(){return this;}};
 export const table=(_n,c)=>Object.fromEntries(Object.keys(c).map(k=>[k,k]));
 export const integer=()=>({...method});
@@ -19,5 +19,5 @@ export class EndpointError extends Error{}
 export const api={
  async sendMessage(x){sent.push(x);},
  async answerCallbackQuery(){},
- async editMessageReplyMarkup(){}
+ async editMessageReplyMarkup(x){edited.push(x);}
 };

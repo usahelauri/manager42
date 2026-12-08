@@ -2,19 +2,18 @@ import { api } from 'sdk';
 import { OWNER, allowed } from '../lib/config.js';
 import { infer, InputError, userCategories } from '../lib/core.js';
 import { mutate } from '../lib/storage.js';
-import { kb, appButton, bold, compose, greetingTone, taskText } from '../lib/messages.js';
+import { kb, appKeyboard, bold, compose, greetingTone, taskText } from '../lib/messages.js';
 
 export default async function (msg) {
  const user=msg?.from?.id;
  if(!allowed(user)||msg.chat?.type!=='private'||msg.chat.id!==user)return;
- const send=(text,reply_markup)=>api.sendMessage({chat_id:user,text,parse_mode:'HTML',...(reply_markup?{reply_markup}:{})});
+ const send=(text,keyboard)=>{const reply_markup=appKeyboard(keyboard);return api.sendMessage({chat_id:user,text,parse_mode:'HTML',...(reply_markup?{reply_markup}:{})});};
  const say=(text,reply_markup)=>send(bold(text),reply_markup);
  if(typeof msg.text!=='string')return say('Отправьте задачу текстом. Можно надиктовать её с клавиатуры.');
  const text=msg.text.trim();
  if(/^\/(start|help|tasks)(?:\s|$)/u.test(text)){
   await mutate(user,d=>{d.enabled=true;});
-  const b=appButton();
-  return say('Привет! Я Олег. Помогаю разложить дела по полочкам и напоминаю о сроках.\n\n'+greetingTone+'\n\nНапишите задачу, например: «Личное, позвонить маме завтра в 15:00». Перед сохранением покажу черновик.',b?kb([b]):null);
+  return say('Привет! Я Олег. Помогаю разложить дела по полочкам и напоминаю о сроках.\n\n'+greetingTone+'\n\nНапишите задачу, например: «Личное, позвонить маме завтра в 15:00». Перед сохранением покажу черновик.');
  }
  if(text.startsWith('/'))return say('Для подсказки отправьте /help.');
  if(!Number.isSafeInteger(msg.message_id)||msg.message_id<1)return;

@@ -2,7 +2,7 @@ import { register } from 'node:module';
 import assert from 'node:assert/strict';
 import test from 'node:test';
 register('./mock-loader.mjs',import.meta.url);
-const {sent,reset}=await import('./mock-sdk.mjs');
+const {sent,edited,reset}=await import('./mock-sdk.mjs');
 const {default:message}=await import('../tgcloud/handlers/message.js');
 const {default:callback}=await import('../tgcloud/handlers/callback_query.js');
 const {default:app}=await import('../tgcloud/endpoints/tasks.js');
@@ -112,6 +112,7 @@ test('private scheduled reminders escalate by priority and rotate after the dead
     assert.equal(m.parse_mode,'HTML');
     assert.equal(m.reply_markup.inline_keyboard[0][0].callback_data,'done:'+t.id+':1');
     assert.equal(m.chat_id,owner);
+    assert.equal(m.reply_markup.inline_keyboard.at(-1)[0].text,'Открыть задачи');
    }
   }
   Date.now=()=>due;
@@ -208,7 +209,7 @@ test('Telegram rejects incomplete and invalid capture, formats a genuine draft, 
   ];
   for(const [i,[text,error]] of errors.entries()){
    await msg(21+i,text);assert.match(sent.at(-1).text,error);
-   assert.equal(sent.at(-1).reply_markup,undefined);
+   assert.deepEqual(sent.at(-1).reply_markup.inline_keyboard.flat().map(b=>b.text),['Открыть задачи']);
    await click('confirm:'+(21+i));
   }
   assert.deepEqual((await app({action:'list'},ctx)).items,[]);
@@ -242,4 +243,17 @@ test('maximum morning report stays within Telegram text limit',async()=>{
  const data={items:Array.from({length:250},(_,i)=>({title:'&'.repeat(98),due:i%3===0?due:i%3===1?late:null,created:now,done:false}))};
  const raw=digest(data,now).replace(/<\/?[bi]>/gu,'').replace(/&amp;/gu,'&');
  assert.ok(raw.length<4096);
+});
+
+test('Telegram always offers the app and preserves the confirmation buttons only while needed',async()=>{
+ reset();
+ const msg=(message_id,text)=>message({chat,from:{id:owner},message_id,text});
+ const buttons=r=>r.reply_markup.inline_keyboard.flat().map(b=>b.text);
+ await msg(65,'/help');assert.deepEqual(buttons(sent.at(-1)),['Открыть задачи']);
+ await msg(66,undefined);assert.deepEqual(buttons(sent.at(-1)),['Открыть задачи']);
+ await msg(67,'Личное, разобрать почту');
+ assert.deepEqual(buttons(sent.at(-1)),['Подтвердить','Отправить заново','Открыть задачи']);
+ await click('confirm:67');
+ assert.deepEqual(buttons(sent.at(-1)),['Открыть задачи']);
+ assert.deepEqual(buttons(edited.at(-1)),['Открыть задачи']);
 });

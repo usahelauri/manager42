@@ -1,7 +1,7 @@
 import { api } from 'sdk';
 import { allowed } from '../lib/config.js';
 import { finishTask, newTask } from '../lib/core.js';
-import { bold } from '../lib/messages.js';
+import { bold, appKeyboard } from '../lib/messages.js';
 import { mutate } from '../lib/storage.js';
 export default async function(q){
  const user=q?.from?.id;
@@ -23,6 +23,6 @@ export default async function(q){
  });
  await api.answerCallbackQuery({callback_query_id:q.id,text:result});
  if(result==='Слишком много открытых задач.')return;
- try{await api.editMessageReplyMarkup({chat_id:user,message_id:q.message.message_id,reply_markup:{inline_keyboard:[]}});}catch{}
- if(op==='confirm'&&result==='Задача сохранена.')await api.sendMessage({chat_id:user,text:bold(result),parse_mode:'HTML'});
+ try{await api.editMessageReplyMarkup({chat_id:user,message_id:q.message.message_id,reply_markup:appKeyboard()??{inline_keyboard:[]}});}catch{}
+ if(op==='confirm'&&result==='Задача сохранена.')await api.sendMessage({chat_id:user,text:bold(result),parse_mode:'HTML',reply_markup:appKeyboard()});
 }

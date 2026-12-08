@@ -5,6 +5,13 @@ export const appButton=(plan=false)=>{
  const link=appLink(plan);
  return link?{text:'Открыть задачи',url:link}:null;
 };
+// Keep the app within one tap, including after a task button is used.
+export function appKeyboard(markup,plan=false){
+ const rows=markup?.inline_keyboard??[];
+ const button=appButton(plan);
+ if(!button||rows.some(row=>row.some(cell=>cell.url===button.url)))return markup;
+ return kb(...rows,[button]);
+}
 const simple=(t)=>t.replace(/\s+/gu,' ').trim();
 const short=(s,n)=>s.length>n?Array.from(s.slice(0,n)).filter(c=>!/^[\uD800-\uDFFF]$/u.test(c)).join('')+'…':s;
 const html=s=>String(s??'').replace(/[<>&]/gu,c=>({'<':'&lt;','>':'&gt;','&':'&amp;'})[c]);
