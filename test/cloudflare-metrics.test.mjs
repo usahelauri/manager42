@@ -10,11 +10,11 @@ test('weekly report anchors to Monday 10:00 local and previous full week',()=>{
  assert.equal(reportTime(date+14*60000),false);
  assert.equal(reportTime(date-86400000),false);
 });
-test('metrics are opt-in, counters are fixed, feedback is validated, only one vote per account and week',()=>{
+test('metrics begin only after disclosure, counters are fixed, feedback is validated, only one vote per account and week',()=>{
  const a=empty(),b=empty(),send=(type,p={})=>apply(a,{type,...p},date);
  assert.equal(send('event',{event:'opens'}),null);
- assert.deepEqual(send('status'),{optIn:false,answered:false,week:'2026-12-14'});
- assert.equal(send('opt',{value:true}).optIn,true);
+ assert.deepEqual(send('status'),{noticeSeen:false,answered:false,week:'2026-12-14'});
+ assert.equal(send('notice').noticeSeen,true);
  assert.equal(send('event',{event:'creates',task:'never persist'}),true);
  assert.equal(send('event',{event:'free text'}),null);
  assert.equal(actionMetric('__proto__'),null);
@@ -27,7 +27,7 @@ test('metrics are opt-in, counters are fixed, feedback is validated, only one vo
  const second=apply(b,{type:'read',week:period(date)},date);
  const text=summary(period(date),[first,second]);
  assert.match(text,/Активных участников: 1/);assert.match(text,/создать 1/);assert.match(text,/4.0\/5/);assert.match(text,/Скорость: 1/);
- assert.equal(send('opt',{value:false}).optIn,false);
- assert.equal(send('read',{week:period(date)}).counts,undefined);
+ assert.equal(send('notice').noticeSeen,true);
+ assert.equal(send('read',{week:period(date)}).counts.opens,1);
  assert.equal(apply(a,{type:'status'},date+7*86400000).answered,false);
 });

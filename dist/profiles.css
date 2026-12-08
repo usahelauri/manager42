@@ -166,6 +166,7 @@
 .weekly-pulse span{flex:1 1 152px}
 #metricsSettings{display:grid;gap:7px;padding-block:9px;border-top:1px solid var(--line);font-size:13px}
 #metricsSettings p{color:var(--secondary)}
-.metrics-toggle{display:flex;align-items:center;gap:8px}
-.metrics-toggle input{width:20px;height:20px;flex:none;accent-color:var(--focus)}
+.metrics-notice{align-items:flex-start;font-weight:400}
+.metrics-notice div{flex:1 1 200px}
+.metrics-notice p{margin:4px 0 0;color:var(--secondary)}
 #pulseDialog{max-height:86dvh;overflow:auto}

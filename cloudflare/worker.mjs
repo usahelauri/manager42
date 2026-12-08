@@ -26,7 +26,7 @@ async function weekly(now){
 export default {
  async fetch(req,env,ctx){
   const path=new URL(req.url).pathname;
-  if(path==='/health')return json({service:'oleg',release:'weekly-insights-v11',configured:Boolean(OWNER&&env.OLEG_BOT_TOKEN&&env.OLEG_WEBHOOK_SECRET)});
+  if(path==='/health')return json({service:'oleg',release:'weekly-insights-v12',configured:Boolean(OWNER&&env.OLEG_BOT_TOKEN&&env.OLEG_WEBHOOK_SECRET)});
   if(path!=='/api/tasks'&&path!=='/telegram/webhook')return env.ASSETS.fetch(req);
   if(req.method!=='POST')return error('Метод не поддерживается.',405);
   if(!OWNER||!env.OLEG_BOT_TOKEN||!env.OLEG_WEBHOOK_SECRET)return error('Приложение ещё не подключено.',503);
@@ -45,9 +45,9 @@ export default {
     if(!allowed(user?.id))return error('Доступ по приглашению. Если окно давно открыто, откройте его заново.',403);
     actor=user.id;
     const input=body?.input, action=input?.action;
-    if(['metricsStatus','metricsOpt','metricsFeedback'].includes(action)){
+    if(['metricsStatus','metricsNotice','metricsFeedback'].includes(action)){
      if(actor===OWNER)return error('Доступно участникам.',403);
-     const data=await metric(actor,action==='metricsStatus'?{type:'status'}:action==='metricsOpt'?{type:'opt',value:input.value}:{type:'feedback',rating:input.rating,topic:input.topic});
+     const data=await metric(actor,action==='metricsStatus'?{type:'status'}:action==='metricsNotice'?{type:'notice'}:{type:'feedback',rating:input.rating,topic:input.topic});
      return data===null?error('Проверьте выбранные ответы.',400):json(data);
     }
     const result=await taskEndpoint(input,{initData:{user}});

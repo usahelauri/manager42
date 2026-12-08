@@ -13,6 +13,7 @@
 <main>
 <section class="hero"><p class="kicker" id="day"></p><h1 id="heading">Сегодня</h1><p id="subtitle">Дела на сегодня в одном месте.</p></section>
 <div id="demo" class="demo" hidden>Демо: данные остаются в этом браузере, уведомления не отправляются.</div>
+<aside id="metricsNotice" class="weekly-pulse metrics-notice" hidden><div><strong>Как используется статистика</strong><p>«Олег» считает открытия, действия и ошибки. Владелец получает общие цифры без имён, текстов задач и переписок.</p></div><button type="button" class="minor" id="dismissMetricsNotice">Понятно</button></aside>
 <aside id="weeklyPulse" class="weekly-pulse" hidden><span>Как вам «Олег» на этой неделе?</span><button type="button" class="minor" id="openWeeklyPulse">Оценить</button><button type="button" class="minor" id="dismissWeeklyPulse" aria-label="Скрыть опрос до следующей недели">Не сейчас</button></aside>
 <nav aria-label="Разделы задач" id="nav"><button data-view="today" aria-pressed="true">Сегодня</button><button data-view="categories">Категории</button><button data-view="done">Готово</button><button data-view="late">Просрочено</button></nav>
 <div id="content" aria-live="polite"><p class="empty">Загружаю задачи…</p></div>
@@ -41,8 +42,7 @@
 <form id="categoryForm" hidden><label>Название категории<input id="categoryName" required maxlength="40"></label><div class="panel-actions"><button type="button" class="minor" id="cancelCategory">Отмена</button><button type="submit" class="primary">Сохранить</button></div></form>
 <button class="minor" id="newCategory" type="button">＋ Новая категория</button></section></div>
 <p id="settingsError" class="error" role="alert"></p>
-<section id="metricsSettings" hidden><h3>Статистика использования</h3><p>По желанию. Владелец получает общие цифры без имён, текстов задач и переписок. Выключить статистику можно здесь в любой момент.</p>
-<label class="metrics-toggle"><input type="checkbox" id="metricsOpt"> Учитывать мои действия в общей сводке</label><p id="metricsError" class="error" role="alert"></p></section>
+<section id="metricsSettings" hidden><h3>Статистика использования</h3><p>«Олег» считает открытия, действия и ошибки. Владелец получает общие цифры без имён, текстов задач и переписок. Отзыв отправляется только по вашему желанию.</p></section>
 <button class="minor" id="showTutorial" type="button">Пройти обучение заново</button>
 </div></dialog>
 <dialog id="tourDialog" aria-labelledby="tourTitle"><div class="panel">

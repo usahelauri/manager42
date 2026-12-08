@@ -302,8 +302,8 @@ $('#tourBack').onclick=()=>{if(!loading&&step>0)changeStep(step-1);};
 $('#tourNext').onclick=()=>{if(loading)return;if(step===slides.length-1)void closeTour();else changeStep(step+1);};
 tour.addEventListener('cancel',e=>{e.preventDefault();void closeTour();});
 $('#showTutorial').onclick=()=>{settings.close();openTour(true);};
-let metrics=null, dismissedWeek=null;
-const pulse=$('#pulseDialog'), opt=$('#metricsOpt');
+let metrics=null, dismissedWeek=null, pendingNotice=false, showNotice=false;
+const pulse=$('#pulseDialog');
 function dismissed(week){
  try{return localStorage.getItem('oleg-pulse-dismissed')===week||dismissedWeek===week;}
  catch{return dismissedWeek===week;}
@@ -311,18 +311,25 @@ function dismissed(week){
 function showMetrics(){
  $('#metricsSettings').hidden=!metrics;
  $('#weeklyPulse').hidden=!metrics||metrics.answered||dismissed(metrics.week);
- if(metrics)opt.checked=metrics.optIn;
+
 }
 async function loadMetrics(){
  if(!state.groupMember||demo)return;
- try{metrics=await call({action:'metricsStatus'});showMetrics();}catch{/* Task UI is independent. */}
+ try{metrics=await call({action:'metricsStatus'});showMetrics();showNotice=!metrics.noticeSeen;paintMetricsNotice();}catch{/* Task UI is independent. */}
 }
-opt.onchange=async()=>{
- if(!metrics)return;
- opt.disabled=true;$('#metricsError').textContent='';
- try{metrics=await call({action:'metricsOpt',value:opt.checked});}
- catch(e){$('#metricsError').textContent=e.message;}
- finally{showMetrics();opt.disabled=false;}
+function paintMetricsNotice(){
+ if(!showNotice||tour.open)return;
+ $('#metricsNotice').hidden=false;
+ if(pendingNotice)return;
+ pendingNotice=true;
+ // Let the browser paint the disclosure before recording the first visit.
+ requestAnimationFrame(()=>requestAnimationFrame(()=>{
+  void call({action:'metricsNotice'}).catch(()=>{pendingNotice=false;});
+ }));
+}
+tour.addEventListener('close',paintMetricsNotice);
+$('#dismissMetricsNotice').onclick=()=>{
+ showNotice=false;$('#metricsNotice').hidden=true;
 };
 $('#openWeeklyPulse').onclick=()=>{if(metrics&&!pulse.open){$('#pulseError').textContent='';pulse.showModal();}};
 $('#dismissWeeklyPulse').onclick=()=>{

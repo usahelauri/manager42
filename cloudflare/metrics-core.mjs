@@ -11,18 +11,20 @@ export function reportTime(now){
  const d=localDate(now);return d.getUTCDay()===1&&d.getUTCHours()>=10&&d.getUTCHours()===10&&d.getUTCMinutes()<15;
 }
 export function actionMetric(action){return new Map([['list','opens'],['create','creates'],['edit','edits'],['done','done']]).get(action)??null;}
-export function empty(){return {optIn:false,weeks:{}};}
+export function empty(){return {noticeSeen:false,weeks:{}};}
 export function apply(data,input,now){
  const week=period(now);
- if(input.type==='status')return {optIn:data.optIn,answered:!!data.weeks[week]?.feedback,week};
+ if(input.type==='status')return {noticeSeen:!!data.noticeSeen,answered:!!data.weeks[week]?.feedback,week};
  if(input.type==='read')return data.weeks[input.week]??null;
- if(input.type==='opt'){
-  if(typeof input.value!=='boolean')return null;
-  data.optIn=input.value;
-  if(!data.optIn)for(const d of Object.values(data.weeks))delete d.counts;
+ if(input.type==='notice'){
+  if(!data.noticeSeen){
+   data.noticeSeen=true;
+   // The current open becomes countable only once the notice has been shown.
+   apply(data,{type:'event',event:'opens'},now);
+  }
   return apply(data,{type:'status'},now);
  }
- if(input.type==='event'&&(!data.optIn||!fields.includes(input.event)))return null;
+ if(input.type==='event'&&(!data.noticeSeen||!fields.includes(input.event)))return null;
  if(input.type==='feedback'&&(!Number.isInteger(input.rating)||input.rating<1||input.rating>5||!topics.includes(input.topic)))return null;
  if(input.type!=='feedback'&&input.type!=='event')return null;
  for(const old of Object.keys(data.weeks))if(Date.parse(week)-Date.parse(old)>28*dayMs)delete data.weeks[old];
@@ -38,7 +40,7 @@ export function summary(week,rows){
  const active=rows.filter(r=>fields.slice(0,5).some(k=>r?.counts?.[k]>0)).length;
  const votes=rows.map(r=>r?.feedback).filter(Boolean);
  const labels={easy:'Всё устраивает',speed:'Скорость',reminders:'Напоминания',navigation:'Разделы и кнопки',other:'Другое'};
- const t=['📊 Олег · отчёт за неделю с '+week.split('-').reverse().join('.'),'',active?'Активных участников: '+active+' (из согласившихся на статистику)':'Нет активности от участников, включивших статистику.',
+ const t=['📊 Олег · отчёт за неделю с '+week.split('-').reverse().join('.'),'',active?'Активных участников: '+active:'Нет активности от участников за этот период.',
   'Открытия мини-приложения: '+counts.opens+'. Действия в чате: '+counts.bot+'.',
   'Запросы из приложения: создать '+counts.creates+', изменить '+counts.edits+', завершить '+counts.done+'.',
   'Отклонено проверкой: '+counts.invalid+'. Сбои сервиса: '+counts.failed+'.',''];
