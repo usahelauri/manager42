@@ -170,6 +170,16 @@ export function removeCompleted(items,id){
 export const finishedLate=t=>t.done&&t.due!=null&&t.completed>t.due;
 export const isLate=(t,now)=>!t.done&&t.due!==null&&t.due<=now;
 export const quiet=(n)=>{const h=+local(n).slice(11,13);return h>=1&&h<9;};
+export function upcomingDays(items,now){
+ const days=Array.from({length:3},(_,i)=>({date:local(now+i*day).slice(0,10),items:[]}));
+ const byDate=new Map(days.map(d=>[d.date,d.items]));
+ for(const t of sortCategory(items)){
+  if(t.done||!Number.isFinite(t.due))continue;
+  const bucket=byDate.get(local(t.due).slice(0,10));
+  if(bucket)bucket.push(t);
+ }
+ return days;
+}
 export const today=(t,now)=>!t.done&&t.due!==null&&local(t.due).slice(0,10)===local(now).slice(0,10);
 export const newTask=(f,id,now)=>({...f,id,created:now,occ:1,rev:1,done:false,anchorDay:f.due?+local(f.due).slice(8,10):null});
 export function reminder(t,now) {

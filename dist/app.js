@@ -1,4 +1,4 @@
-import {cats,themes,profileState,changePreference,userCategories,sortCategory,levels,repeats,local,taskFields,newTask,finishTask,removeCompleted,finishedLate,today,isLate} from './core.js';
+import {cats,themes,profileState,changePreference,userCategories,sortCategory,levels,repeats,local,taskFields,newTask,finishTask,removeCompleted,finishedLate,upcomingDays,isLate} from './core.js';
 const $=s=>document.querySelector(s), root=$('#content'), editor=$('#editor'), form=$('#form');
 const deleteDialog=$('#deleteDialog');
 let deleting=null;
@@ -37,13 +37,13 @@ function call(input){
  return new Promise((ok,err)=>tg.Serverless.call('tasks',input,(e,data)=>e?err(Error(typeof e==='string'?e:e.message||'Запрос не прошёл.')):ok(data)));
 }
 function message(s,cls='empty'){root.replaceChildren(mk('p',cls,s));}
-function card(d){
+function card(d,dayGroup=false){
  const late=isLate(d,state.now)||finishedLate(d);
  const x=mk('div','row'+(late?' openlate':'')), b=d.done?mk('div','task'):btn('',()=>openForm(d),'task');
  b.append(mk('strong',null,d.title));
  const info=mk('div','meta');
  const [datePart,timePart]=d.due?local(d.due).split('T'):[];
- const date=d.due?(datePart===local(state.now).slice(0,10)?timePart:datePart.split('-').reverse().join('.')+' · '+timePart):(d.done?'Дедлайн не назначен':'Назначить дедлайн');
+ const date=d.due?((dayGroup||datePart===local(state.now).slice(0,10))?timePart:datePart.split('-').reverse().join('.')+' · '+timePart):(d.done?'Дедлайн не назначен':'Назначить дедлайн');
  info.append(mk('span','prio '+d.priority,levels[d.priority]),mk('span',null,(state.categories??cats)[d.category]),mk('span',null,date));
  if(d.repeat!=='none')info.append(mk('span',null,repeats[d.repeat]));
  if(late)info.append(mk('span','late','🚨 Космодемьянец'));
@@ -56,7 +56,23 @@ function card(d){
 function list(name,items,empty){
  if(name)root.append(mk('h2',null,name));
  if(!items.length){root.append(mk('p','empty',empty));return;}
- root.append(...items.map(card));
+ root.append(...items.map(d=>card(d)));
+}
+function dayBucket(label,day,extraClass=''){
+ const box=mk('section','near-day'+(extraClass?' '+extraClass:''));
+ const head=mk('header','near-day-head'), caption=mk('div','near-day-caption');
+ const title=mk('h2',null,label);
+ title.id='near-day-'+day.date;
+ caption.append(title,mk('time',null,new Intl.DateTimeFormat('ru-RU',{day:'numeric',month:'long',timeZone:'UTC'}).format(new Date(day.date+'T12:00:00Z'))));
+ caption.lastElementChild.dateTime=day.date;
+ const counter=mk('span','near-count',String(day.items.length));
+ const n=day.items.length, plural=n%100>=11&&n%100<=14?'задач':n%10===1?'задача':n%10>=2&&n%10<=4?'задачи':'задач';
+ counter.setAttribute('aria-label',n+' '+plural);
+ box.setAttribute('aria-labelledby',title.id);
+ head.append(caption,counter);box.append(head);
+ if(n)box.append(...day.items.map(d=>card(d,true)));
+ else box.append(mk('p','near-empty','Нет задач'));
+ return box;
 }
 function paintAvatar(){
  const root=document.documentElement;
@@ -70,19 +86,20 @@ function render(){
  $('#category').replaceChildren();options('#category',state.categories??cats);
  const friendly=(new Intl.DateTimeFormat('ru-RU',{timeZone:'Europe/Moscow',weekday:'long',day:'numeric',month:'long'})).format(state.now);
  $('#day').textContent=friendly.toUpperCase();
- $('#heading').textContent={today:'Сегодня',categories:'Категории',done:'Готово',late:'Просрочено'}[active];
+ $('#heading').textContent={today:'Ближайшие',categories:'Категории',done:'Готово',late:'Просрочено'}[active];
  const all=state.items??[];
  const score={red:0,yellow:1,green:2};
  const run=all.filter(d=>!d.done).sort((a,b)=>score[a.priority]-score[b.priority]||(a.due??Infinity)-(b.due??Infinity)||a.created-b.created);
- const dueToday=run.filter(d=>today(d,state.now));
+ const near=upcomingDays(run,state.now);
  const missing=run.filter(d=>!d.due);
  const overdue=all.filter(d=>isLate(d,state.now)||finishedLate(d)).sort((a,b)=>a.due-b.due);
  const done=all.filter(d=>d.done&&!finishedLate(d)).sort((a,b)=>b.completed-a.completed);
- $('#subtitle').textContent={today:dueToday.length+' на сегодня · '+missing.length+' ждут дедлайна · '+run.filter(d=>isLate(d,state.now)).length+' просрочено',categories:'Откройте нужное направление.',done:'Задачи без просрочки. Останутся здесь, пока вы их не удалите.',late:'Все категории вместе, в том числе задачи, закрытые с опозданием.'}[active];
+ $('#subtitle').textContent={today:'Сегодня, завтра и послезавтра.',categories:'Откройте нужное направление.',done:'Задачи без просрочки. Останутся здесь, пока вы их не удалите.',late:'Все категории вместе, в том числе задачи, закрытые с опозданием.'}[active];
  for(const b of document.querySelectorAll('#nav button'))b.setAttribute('aria-pressed',String(b.dataset.view===active));
  root.replaceChildren();
  if(active==='today'){
-  if(dueToday.length||!missing.length)list(null,dueToday,'На сегодня пока нет задач.');
+  const labels=['Сегодня','Завтра','Послезавтра'];
+  root.append(...near.map((d,i)=>dayBucket(labels[i],d,i===0?'near-current':'')));
   if(missing.length)list('Назначить дедлайн',missing,'');
  }
 
@@ -205,7 +222,7 @@ $('#theme').onchange=async e=>{
 };
 const slides=[
  {title:'Привет, я Олег',paragraphs:['Помогаю структурировать время: разбиваю дела по категориям и показываю, чем заняться сегодня.','О сроках напоминаю в Telegram.', 'Церемониться с вами не буду. К вашим задачам отношусь так, будто от них зависят наши жизни. Того же требую и от вас.', 'Выберите тему или оставьте нейтральную белую.']},
- {title:'Что в разделе «Сегодня»',paragraphs:['Здесь задачи с дедлайном на сегодня. Задачи без дедлайна тоже остаются здесь, в блоке «Назначить дедлайн», пока вы не укажете срок.','В «Готово» хранятся задачи, закрытые вовремя. В «Просрочено» видны все задачи, срок которых прошёл, даже если вы закрыли их позже.']},
+ {title:'Что в разделе «Ближайшие»',paragraphs:['Здесь задачи на сегодня, завтра и послезавтра. Нажмите на любую, чтобы изменить срок. Задачи без даты остаются в блоке «Назначить дедлайн».','В «Готово» хранятся задачи, закрытые вовремя. В «Просрочено» видны все задачи, срок которых прошёл, даже если вы закрыли их позже.']},
  {title:'Разложите дела по категориям',paragraphs:['Для начала подойдут «Личное», «Работа» и «Досуг». Можно оставить свои категории, добавить новую или переименовать существующую прямо здесь.','При переименовании все задачи останутся в той же категории.']},
  {title:'Как добавить и закрыть задачу',paragraphs:['Нажмите «Новая задача». Впишите дело, выберите категорию и важность, добавьте дедлайн, если он известен.','Можно написать задачу боту в личку: он покажет, что понял, а вы подтвердите. Когда закончите, нажмите «Выполнено» в приложении или в сообщении от бота.']},
  {title:'Цвета и просрочка',levels:[
@@ -236,7 +253,7 @@ function tourSample(){
   const nav=mk('nav','tour-tabs');
   nav.setAttribute('aria-label','Попробуйте переключить раздел');
   const views={
-   today:['Сегодня','Позвонить поставщику','green','Сегодня · 16:00'],
+   today:['Ближайшие','Позвонить поставщику','green','Сегодня · 16:00'],
    categories:['Категории','Работа',null,'2 открытые задачи'],
    done:['Готово','Отправить макет','done','Закрыта вовремя'],
    late:['Просрочено','Обновить прайс','late','Срок прошёл']
@@ -244,7 +261,7 @@ function tourSample(){
   const show=id=>{
    for(const node of nav.children)node.setAttribute('aria-pressed',String(node.dataset.sample===id));
    detail.replaceChildren(row(...views[id].slice(1)));
-   if(id==='today')detail.append(mk('p','tour-note','Назначить дедлайн · задачи без срока'));
+   if(id==='today')detail.append(row('Сверить список покупок','yellow','Завтра · 14:00'),mk('p','tour-note','Послезавтра · нет задач'),mk('p','tour-note','Назначить дедлайн · задачи без срока'));
   };
   for(const [id,[label]] of Object.entries(views)){
    const tab=btn(label,()=>show(id));tab.dataset.sample=id;nav.append(tab);

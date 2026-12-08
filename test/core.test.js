@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {infer,local,parseLocal,taskFields,newTask,complete,nextDue,reminder,quiet,today,sortCategory,changePreference,profileState,InputError} from '../tgcloud/lib/core.js';
+import {infer,local,parseLocal,taskFields,newTask,complete,nextDue,reminder,quiet,today,upcomingDays,sortCategory,changePreference,profileState,InputError} from '../tgcloud/lib/core.js';
 const time=parseLocal;
 const base={title:'Прайс',category:'market',priority:'red',repeat:'none',due:'2026-12-15T16:00'};
 const make=(o={})=>newTask(taskFields({...base,...o}),'7',time('2026-12-07T10:00'));
@@ -62,4 +62,16 @@ test('category sorting defaults to nearest deadline and is a per-profile prefere
  assert.equal(changePreference(a,{action:'setCategorySort',sort:'priority'}),true);
  assert.equal(profileState(a,0).categorySort,'priority');assert.equal(profileState(b,0).categorySort,'deadline');
  assert.throws(()=>changePreference(a,{action:'setCategorySort',sort:'other'}),InputError);
+});
+
+test('upcoming buckets use three Moscow calendar days and re-bucket a moved deadline',()=>{
+ const now=time('2026-12-08T23:58');
+ const task=(id,date,done=false)=>({id,due:date?time(date):null,done,priority:'green'});
+ const moved=task('tomorrow','2026-12-09T10:00');
+ const tasks=[task('soon','2026-12-08T23:59'),moved,task('later','2026-12-10T11:00'),task('absent',null),task('old','2026-12-07T11:00'),task('far','2026-12-11T11:00'),task('done','2026-12-09T20:00',true)];
+ const get=at=>upcomingDays(tasks,at).map(d=>[d.date,d.items.map(t=>t.id)]);
+ assert.deepEqual(get(now),[['2026-12-08',['soon']],['2026-12-09',['tomorrow']],['2026-12-10',['later']]]);
+ moved.due=time('2026-12-08T23:50');
+ assert.deepEqual(get(now),[['2026-12-08',['tomorrow','soon']],['2026-12-09',[]],['2026-12-10',['later']]]);
+ assert.deepEqual(get(time('2026-12-09T00:01')), [['2026-12-09',[]],['2026-12-10',['later']],['2026-12-11',['far']]]);
 });
