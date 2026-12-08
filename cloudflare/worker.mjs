@@ -7,6 +7,7 @@ import callback from '../bot/handlers/callback_query.js';
 import tick from '../bot/tasks/tick.js';
 import {metric,reserveReport} from './storage.mjs';
 import {actionMetric,period,reportTime,summary} from './metrics-core.mjs';
+import {direct,voiceFile,handleVoice,launchVoice} from './voice.mjs';
 export {OlegState} from './storage.mjs';
 const json=(data,status=200)=>Response.json(data,{status,headers:{'Cache-Control':'no-store','X-Content-Type-Options':'nosniff'}});
 const error=(message,status)=>json({error:message},status);
@@ -26,7 +27,7 @@ async function weekly(now){
 export default {
  async fetch(req,env,ctx){
   const path=new URL(req.url).pathname;
-  if(path==='/health')return json({service:'oleg',release:'weekly-insights-v12',configured:Boolean(OWNER&&env.OLEG_BOT_TOKEN&&env.OLEG_WEBHOOK_SECRET)});
+  if(path==='/health')return json({service:'oleg',release:'voice-drafts-v13',voiceConfigured:Boolean(env.AI),configured:Boolean(OWNER&&env.OLEG_BOT_TOKEN&&env.OLEG_WEBHOOK_SECRET)});
   if(path!=='/api/tasks'&&path!=='/telegram/webhook')return env.ASSETS.fetch(req);
   if(req.method!=='POST')return error('Метод не поддерживается.',405);
   if(!OWNER||!env.OLEG_BOT_TOKEN||!env.OLEG_WEBHOOK_SECRET)return error('Приложение ещё не подключено.',503);
@@ -57,6 +58,14 @@ export default {
    const incoming=body?.message??body?.callback_query;
    const chat=incoming?.chat??incoming?.message?.chat;
    if(chat?.type==='private'&&chat.id===incoming?.from?.id)actor=incoming.from.id;
+   if(direct(body?.message)&&actor===OWNER&&/^\/voice_launch(?:@OlegPitlaneTasksBot)?$/i.test(body.message.text??'')){
+    ctx.waitUntil(launchVoice(actor,env.AI).catch(()=>console.error('Voice announcement unavailable')));
+    return json({ok:true});
+   }
+   if(direct(body?.message)&&voiceFile(body.message)){
+    ctx.waitUntil(handleVoice(body.message,env).then(r=>note(ctx,actor,r==='failed'?'failed':'bot')).catch(()=>note(ctx,actor,'failed')));
+    return json({ok:true});
+   }
    if(body?.message)await message(body.message);
    if(body?.callback_query)await callback(body.callback_query);
    note(ctx,actor,'bot');

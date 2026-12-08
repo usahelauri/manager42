@@ -4,18 +4,18 @@ import { infer, InputError, userCategories } from '../lib/core.js';
 import { mutate } from '../lib/storage.js';
 import { kb, appKeyboard, bold, compose, greetingTone, taskText } from '../lib/messages.js';
 
-export default async function (msg) {
+export default async function (msg,options={}) {
  const user=msg?.from?.id;
  if(!allowed(user)||msg.chat?.type!=='private'||msg.chat.id!==user)return;
  const send=(text,keyboard)=>{const reply_markup=appKeyboard(keyboard);return api.sendMessage({chat_id:user,text,parse_mode:'HTML',...(reply_markup?{reply_markup}:{})});};
  const say=(text,reply_markup)=>send(bold(text),reply_markup);
- if(typeof msg.text!=='string')return say('Отправьте задачу текстом. Можно надиктовать её с клавиатуры.');
+ if(typeof msg.text!=='string')return say('Отправьте задачу текстом.');
  const text=msg.text.trim();
- if(/^\/(start|help|tasks)(?:\s|$)/u.test(text)){
+ if(!options.transcript&&/^\/(start|help|tasks)(?:\s|$)/u.test(text)){
   await mutate(user,d=>{d.enabled=true;});
   return say('Привет! Я Олег. Помогаю разложить дела по полочкам и напоминаю о сроках.\n\n'+greetingTone+'\n\nНапишите задачу, например: «Личное, позвонить маме завтра в 15:00». Перед сохранением покажу черновик.');
  }
- if(text.startsWith('/'))return say('Для подсказки отправьте /help.');
+ if(!options.transcript&&text.startsWith('/'))return say('Для подсказки отправьте /help.');
  if(!Number.isSafeInteger(msg.message_id)||msg.message_id<1)return;
  const id=String(msg.message_id), now=Date.now();
  let preview;
@@ -33,8 +33,8 @@ export default async function (msg) {
    return taskText(d.drafts[id].f,categories);
   });
  }catch(e){
-  if(e instanceof InputError)return say(e.message);
+  if(e instanceof InputError)return options.transcript?send(compose(e.message,'Расшифровка: '+options.transcript)):say(e.message);
   throw e;
  }
- if(preview)return send(compose('Проверьте перед сохранением.',preview),kb([{text:'Подтвердить',callback_data:'confirm:'+id}],[{text:'Отправить заново',callback_data:'again:'+id}]));
+ if(preview)return send(compose('Проверьте перед сохранением.',options.transcript?'Расшифровка: '+options.transcript+'\n\n'+preview:preview),kb([{text:'Подтвердить',callback_data:'confirm:'+id}],[{text:'Отправить заново',callback_data:'again:'+id}]));
 }

@@ -1,6 +1,6 @@
 import {env} from 'cloudflare:workers';
 export class EndpointError extends Error{}
-const methods=new Set(['sendMessage','answerCallbackQuery','editMessageReplyMarkup']);
+const methods=new Set(['sendMessage','answerCallbackQuery','editMessageReplyMarkup','getFile']);
 async function telegram(method,input){
  if(!methods.has(method))throw new Error('Unsupported request.');
  const token=env.OLEG_BOT_TOKEN;
@@ -16,3 +16,24 @@ async function telegram(method,input){
  return body.result;
 }
 export const api=Object.fromEntries([...methods].map(m=>[m,input=>telegram(m,input)]));
+
+export async function downloadVoice(id,limit){
+ if(typeof id!=='string'||!id||id.length>512)throw new Error('invalid voice id');
+ const meta=await api.getFile({file_id:id});
+ const path=meta?.file_path;
+ if(typeof path!=='string'||!path||!/^[A-Za-z0-9_.\/-]+$/.test(path)||path.split('/').some(s=>!s||s==='.'||s==='..')||meta.file_size>limit)throw new Error('invalid audio path');
+ const res=await fetch('https://api.telegram.org/file/bot'+env.OLEG_BOT_TOKEN+'/'+path,{redirect:'error',signal:AbortSignal.timeout(12000)});
+ if(!res.ok||!res.body||Number(res.headers.get('Content-Length'))>limit)throw new Error('download failed');
+ const reader=res.body.getReader(), chunks=[];let bytes=0;
+ try{
+  for(;;){
+   const {value,done}=await reader.read();if(done)break;
+   bytes+=value.length;
+   if(bytes>limit)throw new Error('audio too large');
+   chunks.push(value);
+  }
+ }finally{await reader.cancel().catch(()=>{});}
+ const buffer=new Uint8Array(bytes);let offset=0;
+ for(const c of chunks){buffer.set(c,offset);offset+=c.length;}
+ return buffer;
+}

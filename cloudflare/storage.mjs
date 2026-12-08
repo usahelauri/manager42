@@ -4,6 +4,29 @@ const fresh=()=>({enabled:false,items:[],drafts:{},delivered:{},seq:0});
 export class OlegState extends DurableObject {
  async fetch(request){
   const path=new URL(request.url).pathname;
+  if(path==='/voice'&&request.method==='POST'){
+   const input=await request.json();
+   const value=await this.ctx.storage.transaction(async txn=>{
+    const state=(await txn.get('voice'))??{};
+    if(input.type==='status')return {announced:state.announce==='sent',tested:!!state.tested};
+    if(input.type==='reserveAnnouncement'){
+     if(state.announce)return false;
+     state.announce='pending';
+    }else if(input.type==='announcementRelease')delete state.announce;
+    else if(input.type==='announcementSent')state.announce='sent';
+    else if(input.type==='tested')state.tested=true;
+    else if(input.type==='claim'){
+     const day=new Date(Date.now()+3*3600000).toISOString().slice(0,10);
+     if(state.day!==day){state.day=day;state.ids=[];}
+     if(state.ids.includes(input.id))return 'duplicate';
+     if(state.ids.length>=10)return 'limit';
+     state.ids.push(input.id);
+    }else return false;
+    await txn.put('voice',state);
+    return true;
+   });
+   return Response.json(value);
+  }
   if(path==='/metrics'&&request.method==='POST'){
    const input=await request.json();
    const now=Date.now();
@@ -67,5 +90,11 @@ export async function metric(user,input){
 export async function reserveReport(owner,week,release=false){
  const r=await stub(owner).fetch('https://storage.invalid/report',{method:'POST',body:JSON.stringify({week,release})});
  if(!r.ok)throw new Error('Report storage unavailable');
+ return r.json();
+}
+
+export async function voiceState(user,input){
+ const r=await stub(user).fetch('https://storage.invalid/voice',{method:'POST',body:JSON.stringify(input)});
+ if(!r.ok)throw new Error('Voice storage unavailable');
  return r.json();
 }
