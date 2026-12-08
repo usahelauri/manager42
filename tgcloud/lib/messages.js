@@ -1,4 +1,4 @@
-import { cats, levels, repeats, local, isLate, today } from './core.js';
+import { cats, levels, repeats, local, isLate, today, quickMoveDue } from './core.js';
 import { appLink } from './config.js';
 export const kb=(...rows)=>({inline_keyboard:rows});
 export const appButton=(plan=false)=>{
@@ -22,6 +22,18 @@ export const when=(n)=>{if(!n)return 'Назначить дедлайн';const [
 export const taskText=(f,categories=cats)=>['Задача: '+f.title,'Категория: '+(categories[f.category]??'Личное'),'Важность: '+levels[f.priority],'Срок: '+when(f.due),...(f.repeat==='none'?[]:['Повтор: '+repeats[f.repeat]])].join('\n');
 export const compose=(speech,details,after)=>[bold(speech),details&&italic(details),after&&bold(after)].filter(Boolean).join('\n\n\n');
 export const doneKey=(item)=>({text:'✓ Выполнено',callback_data:'done:'+item.id+':'+item.occ});
+export const actionLink=(text,route)=>{
+ const url=appLink(route);
+ return url?{text,url}:null;
+};
+export function reminderKeyboard(t,now){
+ const due=quickMoveDue(t,now);
+ const picker=actionLink('Выбрать дату','move_'+t.id+'_'+t.occ);
+ const rows=[[doneKey(t)]];
+ if(due)rows.push([{text:local(t.due).slice(0,10)<=local(now).slice(0,10)?'На завтра':'+1 день',callback_data:'move:'+t.id+':'+t.occ},...(picker?[picker]:[])]);
+ return appKeyboard(kb(...rows));
+}
+export const missedMoveLine=t=>'Предыдущий срок сорван. Новый дедлайн: '+when(t.due)+'. Второй раз не тяните.';
 export function digest(data,now){
  const order=(x,y)=>x.due-y.due;
  const late=data.items.filter(t=>isLate(t,now)).sort(order);

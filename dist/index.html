@@ -16,16 +16,18 @@
 <aside id="metricsNotice" class="weekly-pulse metrics-notice" hidden><div><strong>Как используется статистика</strong><p>«Олег» считает открытия, действия и ошибки. Владелец получает общие цифры без имён, текстов задач и переписок.</p></div><button type="button" class="minor" id="dismissMetricsNotice">Понятно</button></aside>
 <aside id="weeklyPulse" class="weekly-pulse" hidden><span>Как вам «Олег» на этой неделе?</span><button type="button" class="minor" id="openWeeklyPulse">Оценить</button><button type="button" class="minor" id="dismissWeeklyPulse" aria-label="Скрыть опрос до следующей недели">Не сейчас</button></aside>
 <nav aria-label="Разделы задач" id="nav"><button data-view="today" aria-pressed="true">Ближайшие</button><button data-view="categories">Категории</button><button data-view="done">Готово</button><button data-view="late">Просрочено</button></nav>
+<p id="taskNotice" class="deep-notice" role="status" hidden></p>
 <div id="content" aria-live="polite"><p class="empty">Загружаю задачи…</p></div>
 </main>
 <footer><button id="add" class="primary" aria-label="Новая задача">
 <span class="add-plus" aria-hidden="true">+</span><span class="add-label">Новая задача</span><span class="add-motif" aria-hidden="true"><svg viewBox="0 0 54 28" class="stock-motion" focusable="false"><path d="M1 22h52M1 14h52M1 6h52" class="plot-grid"/><path d="m3 22 10-7 9 2 11-10 8 3 10-7m0 0h-7m7 0v7" class="plot-line"/></svg></span></button></footer>
 </div>
 <dialog id="editor" aria-labelledby="editorTitle"><form id="form"><header><h2 id="editorTitle">Новая задача</h2><button class="close" type="button" aria-label="Закрыть">×</button></header>
-<label>Что нужно сделать?<textarea id="title" rows="3" maxlength="300" required placeholder="Например, обновить прайс"></textarea></label>
-<div class="cols"><label>Категория<select id="category" required></select></label><label>Важность<select id="priority" required></select></label></div>
+<p id="moveTaskName" hidden></p>
+<label data-full-field>Что нужно сделать?<textarea id="title" rows="3" maxlength="300" required placeholder="Например, обновить прайс"></textarea></label>
+<div class="cols" data-full-field><label>Категория<select id="category" required></select></label><label>Важность<select id="priority" required></select></label></div>
 <label>Дедлайн<input type="datetime-local" id="due"></label>
-<div class="cols"><label>Повтор<select id="repeat"></select></label><button id="clear" class="minor" type="button">Убрать срок</button></div>
+<div class="cols" data-full-field><label>Повтор<select id="repeat"></select></label><button id="clear" class="minor" type="button">Убрать срок</button></div>
 <p id="error" role="alert"></p>
 <button class="primary" type="submit" id="save">Сохранить</button>
 </form></dialog>

@@ -10,7 +10,7 @@ export function period(now,offset=0){
 export function reportTime(now){
  const d=localDate(now);return d.getUTCDay()===1&&d.getUTCHours()>=10&&d.getUTCHours()===10&&d.getUTCMinutes()<15;
 }
-export function actionMetric(action){return new Map([['list','opens'],['create','creates'],['edit','edits'],['done','done']]).get(action)??null;}
+export function actionMetric(action){return new Map([['list','opens'],['create','creates'],['saveDraft','creates'],['edit','edits'],['reschedule','edits'],['done','done']]).get(action)??null;}
 export function empty(){return {noticeSeen:false,weeks:{}};}
 export function apply(data,input,now){
  const week=period(now);

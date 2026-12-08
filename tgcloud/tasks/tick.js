@@ -2,7 +2,7 @@ import { api } from 'sdk';
 import { OWNER, accounts } from '../lib/config.js';
 import { mutate, read } from '../lib/storage.js';
 import { local, quiet, reminder, userCategories } from '../lib/core.js';
-import { kb, appButton, appKeyboard, digest, doneKey, bold, compose, taskText } from '../lib/messages.js';
+import { kb, appButton, digest, reminderKeyboard, missedMoveLine, bold, compose, taskText } from '../lib/messages.js';
 import { reminderLine } from '../lib/reminder-voice.js';
 const nightPrompt='Какие задачи поставим, чтобы в ближайшее время получить новые результаты?';
 async function once(user,key,now,make){
@@ -38,8 +38,8 @@ async function tickUser(input,user,now){
    const t=live.items.find(x=>x.id===item.id);
    if(!t||reminder(t,now)?.id!==ev.id)return null;
    const body=ev.late?'🚨 ЧП · КОСМОДЕМЬЯНЕЦ\nДедлайн просрочен':'Напоминание · за '+ev.label;
-   const voice=user===OWNER?reminderLine(t,ev):ev.late?'Задача ещё открыта. Отметьте её, когда закончите.':'Проверьте, всё ли идёт по плану.';
-   return {text:compose(body,taskText(t,userCategories(live,user===OWNER)),voice),reply_markup:appKeyboard(kb([doneKey(t)]))};
+   const voice=user===OWNER?(t.lastMissedDue!=null&&!ev.late?missedMoveLine(t)+' '+reminderLine(t,ev):reminderLine(t,ev)):ev.late?'Задача ещё открыта. Отметьте её, когда закончите.':'Проверьте, всё ли идёт по плану.';
+   return {text:compose(body,taskText(t,userCategories(live,user===OWNER)),voice),reply_markup:reminderKeyboard(t,now)};
   });
  }
 }

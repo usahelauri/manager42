@@ -2,7 +2,7 @@ import { api } from 'sdk';
 import { OWNER, allowed } from '../lib/config.js';
 import { infer, InputError, userCategories } from '../lib/core.js';
 import { mutate } from '../lib/storage.js';
-import { kb, appKeyboard, bold, compose, greetingTone, taskText } from '../lib/messages.js';
+import { kb, appKeyboard, bold, compose, greetingTone, taskText, actionLink } from '../lib/messages.js';
 
 export default async function (msg,options={}) {
  const user=msg?.from?.id;
@@ -36,5 +36,9 @@ export default async function (msg,options={}) {
   if(e instanceof InputError)return options.transcript?send(compose(e.message,'Расшифровка: '+options.transcript)):say(e.message);
   throw e;
  }
- if(preview)return send(compose('Проверьте перед сохранением.',options.transcript?'Расшифровка: '+options.transcript+'\n\n'+preview:preview),kb([{text:'Подтвердить',callback_data:'confirm:'+id}],[{text:'Отправить заново',callback_data:'again:'+id}]));
+ if(preview){
+  const fix=actionLink('Исправить черновик','draft_'+id);
+  return send(compose('Проверьте перед сохранением.',options.transcript?'Расшифровка: '+options.transcript+'\n\n'+preview:preview),
+   kb([{text:'Подтвердить',callback_data:'confirm:'+id}],...(fix?[[fix]]:[]),[{text:'Отправить заново',callback_data:'again:'+id}]));
+ }
 }

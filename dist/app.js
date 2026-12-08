@@ -1,10 +1,10 @@
-import {cats,themes,profileState,changePreference,userCategories,sortCategory,levels,repeats,local,taskFields,newTask,finishTask,removeCompleted,finishedLate,upcomingDays,isLate} from './core.js';
+import {cats,themes,profileState,changePreference,userCategories,sortCategory,levels,repeats,local,taskFields,newTask,finishTask,removeCompleted,finishedLate,upcomingDays,isLate,laterTasks,updateTask,parseLocal} from './core.js';
 const $=s=>document.querySelector(s), root=$('#content'), editor=$('#editor'), form=$('#form');
 const deleteDialog=$('#deleteDialog');
 let deleting=null;
 const tg=window.Telegram?.WebApp, demo=new URLSearchParams(location.search).get('demo')==='1'&&!tg?.initData;
 const key='secretary-demo-v1';
-let state={items:[],now:Date.now()}, active='today', group=null, editing=null, nonce='', loading=false;
+let state={items:[],now:Date.now()}, active='today', group=null, editing=null, nonce='', loading=false, laterOpen=false, formMode='task', draftId=null;
 const mk=(tag,cls,txt)=>{const x=document.createElement(tag);if(cls)x.className=cls;if(txt!==undefined)x.textContent=txt;return x;};
 const btn=(txt,fn,cls)=>{const b=mk('button',cls,txt);b.type='button';b.onclick=fn;return b;};
 function options(id,map){const m=$(id);for(const [k,v] of Object.entries(map)){const o=mk('option',null,v);o.value=k;m.append(o);}}
@@ -22,8 +22,12 @@ function preview(input){
  }else if(input.action==='edit'){
   const t=list.find(t=>t.id===input.id);if(!t||t.done||t.occ!==input.occ||t.rev!==input.rev)throw Error('Задача изменилась.');
   const f=taskFields(input.task,userCategories(prefs));
-  if(t.due!==f.due||t.repeat!==f.repeat){t.occ++;t.created=now;t.anchorDay=f.due?+local(f.due).slice(8,10):null;}
-  Object.assign(t,f);t.rev++;
+  updateTask(t,f,now);
+ }else if(input.action==='reschedule'){
+  const t=list.find(t=>t.id===input.id), due=parseLocal(input.due);
+  if(!t||t.done||t.occ!==input.occ||t.rev!==input.rev)throw Error('Задача изменилась.');
+  if(!due||due<=now)throw Error('Выберите будущие дату и время.');
+  updateTask(t,{due},now);
  }else if(input.action==='done'){
   if(!finishTask(list,input.id,input.occ,now))throw Error('Задача изменилась.');
  }else if(input.action==='deleteCompleted'){
@@ -47,6 +51,7 @@ function card(d,dayGroup=false){
  info.append(mk('span','prio '+d.priority,levels[d.priority]),mk('span',null,(state.categories??cats)[d.category]),mk('span',null,date));
  if(d.repeat!=='none')info.append(mk('span',null,repeats[d.repeat]));
  if(late)info.append(mk('span','late','🚨 Космодемьянец'));
+ if(d.lastMissedDue!=null)info.append(mk('span','late moved-note','Перенесена после дедлайна'));
  if(d.done)info.append(mk('span','done-tag','Выполнено'));
  b.append(info);x.append(b);
  if(!d.done){const c=btn('✓',()=>mark(d,c),'check');c.setAttribute('aria-label','Выполнено: '+d.title);x.append(c);}
@@ -100,6 +105,13 @@ function render(){
  if(active==='today'){
   const labels=['Сегодня','Завтра','Послезавтра'];
   root.append(...near.map((d,i)=>dayBucket(labels[i],d,i===0?'near-current':'')));
+  const later=laterTasks(run,state.now);
+  if(later.length){
+   const fold=mk('details','later-tasks'), summary=mk('summary',null,'Позже');
+   summary.append(mk('span','near-count',later.length));
+   fold.open=laterOpen;fold.ontoggle=()=>{if(fold.isConnected)laterOpen=fold.open;};
+   fold.append(summary,...later.map(d=>card(d)));root.append(fold);
+  }
   if(missing.length)list('Назначить дедлайн',missing,'');
  }
 
@@ -164,20 +176,31 @@ $('#deleteTask').onclick=async()=>{
  }catch(e){$('#deleteError').textContent=e.message;}
  finally{loading=false;$('#deleteTask').disabled=$('#keepTask').disabled=false;}
 };
-function openForm(d=null,c=null){
+function openForm(d=null,c=null,mode='task',draft=null){
  if(loading||editor.open)return;
- editing=d;nonce=globalThis.crypto?.randomUUID?.()??'demo-'+Date.now()+'-'+Math.random().toString(32).slice(2);
- $('#error').textContent='';$('#editorTitle').textContent=d?'Изменить задачу':'Новая задача';
+ editing=d;formMode=mode;draftId=draft;
+ nonce=globalThis.crypto?.randomUUID?.()??'demo-'+Date.now()+'-'+Math.random().toString(32).slice(2);
+ const moving=mode==='move';
+ for(const el of form.querySelectorAll('[data-full-field]'))el.hidden=moving;
+ $('#moveTaskName').hidden=!moving;$('#moveTaskName').textContent=moving?d.title:'';
+ $('#due').required=moving;
+ if(moving)$('#due').min=local(state.now+60000);
+ else $('#due').removeAttribute('min');
+ $('#save').textContent=moving?'Перенести':mode==='draft'?'Сохранить задачу':'Сохранить';
+ $('#error').textContent='';$('#editorTitle').textContent=moving?'Перенести дедлайн':mode==='draft'?'Исправить черновик':d?'Изменить задачу':'Новая задача';
  $('#title').value=d?.title??'';$('#category').value=d?.category??c??group??'personal';
  $('#priority').value=d?.priority??'green';$('#due').value=d?.due?local(d.due):'';$('#repeat').value=d?.repeat??'none';
  editor.showModal();
+ if(moving)$('#due').focus();
 }
 form.onsubmit=async e=>{
  e.preventDefault();if(loading)return;loading=true;$('#save').disabled=true;$('#error').textContent='';
  try{
   const task={title:$('#title').value,category:$('#category').value,priority:$('#priority').value,repeat:$('#repeat').value,due:$('#due').value};
-  taskFields(task,state.categories??cats);
-  state=await call({action:editing?'edit':'create',id:editing?.id,occ:editing?.occ,rev:editing?.rev,nonce,task});editor.close();render();
+  if(formMode!=='move')taskFields(task,state.categories??cats);
+  const action=formMode==='move'?'reschedule':formMode==='draft'?'saveDraft':editing?'edit':'create';
+  state=await call({action,id:draftId??editing?.id,occ:editing?.occ,rev:editing?.rev,nonce,task,due:task.due});editor.close();render();
+  if(action==='saveDraft'||action==='reschedule')notice(action==='saveDraft'?'Задача сохранена.':'Срок перенесён.');
  }catch(e){$('#error').textContent=e.message;}finally{loading=false;$('#save').disabled=false;}
 };
 $('.close').onclick=()=>{if(!loading)editor.close();};
@@ -382,9 +405,25 @@ $('#pulseForm').onsubmit=async e=>{
  }catch(e){$('#pulseError').textContent=e.message;}
  finally{send.disabled=false;}
 };
+function notice(text,kind='ok'){
+ const el=$('#taskNotice');el.textContent=text;el.className='deep-notice '+kind;el.hidden=false;
+}
+async function openStartRoute(route){
+ const moving=/^move_(\d{1,16})_(\d{1,16})$/.exec(route??'');
+ const draft=/^draft_(\d{1,16})$/.exec(route??'');
+ if(moving){
+  const task=state.items.find(t=>t.id===moving[1]&&!t.done&&t.occ===Number(moving[2]));
+  if(!task)return notice('Этот срок уже изменился. Откройте задачу из списка.','error');
+  openForm(task,null,'move');
+ }else if(draft){
+  try{const r=await call({action:'getDraft',id:draft[1]});openForm(r.draft,null,'draft',draft[1]);}
+  catch(e){notice(e.message,'error');}
+ }
+}
 tg?.ready?.();tg?.expand?.();
 $('#demo').hidden=!demo;
-if(tg?.initDataUnsafe?.start_param==='plan'||new URLSearchParams(location.search).get('startapp')==='plan')active='categories';
+const startRoute=tg?.initDataUnsafe?.start_param??new URLSearchParams(location.search).get('startapp');
+if(startRoute==='plan')active='categories';
 $('#add').disabled=true;
-try{state=await call({action:'list'});$('#add').disabled=$('#settings').disabled=false;render();if(!state.tutorialDone)openTour();void loadMetrics();}
+try{state=await call({action:'list'});$('#add').disabled=$('#settings').disabled=false;render();if(/^(?:move|draft)_/.test(startRoute??''))await openStartRoute(startRoute);else if(!state.tutorialDone)openTour();void loadMetrics();}
 catch(e){message(e.message,'error');for(const b of document.querySelectorAll('#nav button'))b.disabled=true;}

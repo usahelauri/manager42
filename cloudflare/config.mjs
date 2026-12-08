@@ -8,5 +8,5 @@ export function accounts(value=env.OLEG_GUEST_IDS){
 }
 export const allowed=id=>Number.isSafeInteger(id)&&accounts().includes(id);
 export function appLink(plan=false){
- return 'https://t.me/'+BOT_USERNAME+(plan?'?startapp=plan':'?startapp');
+ return 'https://t.me/'+BOT_USERNAME+(plan===true?'?startapp=plan':typeof plan==='string'&&/^[A-Za-z0-9_-]{1,64}$/.test(plan)?'?startapp='+plan:'?startapp');
 }

@@ -248,10 +248,33 @@ export function nextDue(t,repeat,anchorDay=null) {
  }
  return null;
 }
+export function updateTask(t,f,now){
+ const moved=t.due!==f.due;
+ const reset=moved||t.repeat!==f.repeat;
+ if(moved&&Number.isFinite(t.due)&&t.due<=now){
+  t.lastMissedDue=t.due;
+ }
+ Object.assign(t,f);
+ t.rev++;
+ if(reset){
+  t.created=now;t.occ++;t.anchorDay=f.due?+local(f.due).slice(8,10):null;
+ }
+ return t;
+}
+export function quickMoveDue(t,now){
+ if(!Number.isFinite(t.due))return null;
+ const dayStart=(n)=>Math.floor((n+msk)/day)*day-msk;
+ return Math.max(dayStart(now),dayStart(t.due))+day+(t.due-dayStart(t.due));
+}
+export function pendingDraft(d,id,now){
+ if(typeof id!=='string'||!/^\d{1,16}$/u.test(id))return null;
+ const draft=d.drafts?.[id];
+ return draft?.status==='pending'&&now-draft.at<=86400000?draft:null;
+}
 export function complete(t, expected, now) {
  if(t.done||t.occ!==expected)return false;
  const n=t.due&&nextDue(t.due,t.repeat,t.anchorDay);
- if(n){t.due=n;t.rev++;t.occ++;t.created=now;}
+ if(n){t.due=n;t.rev++;t.occ++;t.created=now;delete t.lastMissedDue;}
  else{t.done=true;t.completed=now;}
  return true;
 }
@@ -271,7 +294,7 @@ export function removeCompleted(items,id){
  items.splice(i,1);
  return true;
 }
-export const finishedLate=t=>t.done&&t.due!=null&&t.completed>t.due;
+export const finishedLate=t=>t.done&&(Number.isFinite(t.lastMissedDue)||(t.due!=null&&t.completed>t.due));
 export const isLate=(t,now)=>!t.done&&t.due!==null&&t.due<=now;
 export const quiet=(n)=>{const h=+local(n).slice(11,13);return h>=1&&h<9;};
 export function upcomingDays(items,now){
@@ -284,6 +307,7 @@ export function upcomingDays(items,now){
  }
  return days;
 }
+export const laterTasks=(items,now)=>sortCategory(items.filter(t=>!t.done&&Number.isFinite(t.due)&&local(t.due).slice(0,10)>local(now+2*day).slice(0,10)));
 export const today=(t,now)=>!t.done&&t.due!==null&&local(t.due).slice(0,10)===local(now).slice(0,10);
 export const newTask=(f,id,now)=>({...f,id,created:now,occ:1,rev:1,done:false,anchorDay:f.due?+local(f.due).slice(8,10):null});
 export function reminder(t,now) {
