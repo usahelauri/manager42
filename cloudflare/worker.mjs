@@ -1,17 +1,32 @@
-import {OWNER,allowed} from './config.mjs';
-import {EndpointError} from './api.mjs';
+import {OWNER,allowed,accounts} from './config.mjs';
+import {EndpointError,api} from './api.mjs';
 import {secureEqual,verifiedUser} from './auth.mjs';
 import taskEndpoint from '../bot/endpoints/tasks.js';
 import message from '../bot/handlers/message.js';
 import callback from '../bot/handlers/callback_query.js';
 import tick from '../bot/tasks/tick.js';
+import {metric,reserveReport} from './storage.mjs';
+import {actionMetric,period,reportTime,summary} from './metrics-core.mjs';
 export {OlegState} from './storage.mjs';
 const json=(data,status=200)=>Response.json(data,{status,headers:{'Cache-Control':'no-store','X-Content-Type-Options':'nosniff'}});
 const error=(message,status)=>json({error:message},status);
+const note=(ctx,user,event)=>{if(event&&Number.isSafeInteger(user)&&user!==OWNER&&allowed(user))ctx.waitUntil(metric(user,{type:'event',event}).catch(()=>{}));};
+async function weekly(now){
+ if(!reportTime(now))return;
+ const week=period(now,1);
+ // Read all guest totals before reserving delivery so a storage error can be retried.
+ const rows=await Promise.all(accounts().filter(id=>id!==OWNER).map(id=>metric(id,{type:'read',week})));
+ if(!await reserveReport(OWNER,week))return;
+ try{await api.sendMessage({chat_id:OWNER,text:summary(week,rows)});}
+ catch(e){
+  if(e?.parameters?.retry_after)await reserveReport(OWNER,week,true);
+  else console.error('Weekly report delivery failed',e?.error_code??'transport');
+ }
+}
 export default {
- async fetch(req,env){
+ async fetch(req,env,ctx){
   const path=new URL(req.url).pathname;
-  if(path==='/health')return json({service:'oleg',release:'visual-tour-v10',configured:Boolean(OWNER&&env.OLEG_BOT_TOKEN&&env.OLEG_WEBHOOK_SECRET)});
+  if(path==='/health')return json({service:'oleg',release:'weekly-insights-v11',configured:Boolean(OWNER&&env.OLEG_BOT_TOKEN&&env.OLEG_WEBHOOK_SECRET)});
   if(path!=='/api/tasks'&&path!=='/telegram/webhook')return env.ASSETS.fetch(req);
   if(req.method!=='POST')return error('Метод не поддерживается.',405);
   if(!OWNER||!env.OLEG_BOT_TOKEN||!env.OLEG_WEBHOOK_SECRET)return error('Приложение ещё не подключено.',503);
@@ -23,21 +38,36 @@ export default {
    if(raw.length>65536)return error('Запрос слишком длинный.',413);
    body=JSON.parse(raw);
   }catch{return error('Неверный запрос.',400);}
+  let actor;
   try{
    if(path==='/api/tasks'){
     const user=await verifiedUser(body?.initData,env.OLEG_BOT_TOKEN);
     if(!allowed(user?.id))return error('Доступ по приглашению. Если окно давно открыто, откройте его заново.',403);
-    return json(await taskEndpoint(body?.input,{initData:{user}}));
+    actor=user.id;
+    const input=body?.input, action=input?.action;
+    if(['metricsStatus','metricsOpt','metricsFeedback'].includes(action)){
+     if(actor===OWNER)return error('Доступно участникам.',403);
+     const data=await metric(actor,action==='metricsStatus'?{type:'status'}:action==='metricsOpt'?{type:'opt',value:input.value}:{type:'feedback',rating:input.rating,topic:input.topic});
+     return data===null?error('Проверьте выбранные ответы.',400):json(data);
+    }
+    const result=await taskEndpoint(input,{initData:{user}});
+    note(ctx,actor,actionMetric(action));
+    return json({...result,groupMember:actor!==OWNER});
    }
+   const incoming=body?.message??body?.callback_query;
+   const chat=incoming?.chat??incoming?.message?.chat;
+   if(chat?.type==='private'&&chat.id===incoming?.from?.id)actor=incoming.from.id;
    if(body?.message)await message(body.message);
    if(body?.callback_query)await callback(body.callback_query);
+   note(ctx,actor,'bot');
    return json({ok:true});
   }catch(e){
-   if(path==='/api/tasks'&&e instanceof EndpointError)return error(e.message,400);
+   if(path==='/api/tasks'&&e instanceof EndpointError){note(ctx,actor,'invalid');return error(e.message,400);}
+   note(ctx,actor,'failed');
    return error('Не удалось обработать запрос. Повторите позже.',503);
   }
  },
  scheduled(_event,env,ctx){
-  if(OWNER&&env.OLEG_BOT_TOKEN&&env.OLEG_WEBHOOK_SECRET)ctx.waitUntil(tick({}));
+  if(OWNER&&env.OLEG_BOT_TOKEN&&env.OLEG_WEBHOOK_SECRET){ctx.waitUntil(tick({}));const now=Date.now();if(reportTime(now))ctx.waitUntil(weekly(now).catch(()=>console.error('Weekly report unavailable')));}
  }
 };

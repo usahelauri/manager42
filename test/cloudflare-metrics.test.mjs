@@ -1,0 +1,33 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {actionMetric,apply,empty,period,reportTime,summary} from '../cloudflare/metrics-core.mjs';
+const date=Date.parse('2026-12-14T07:02:00Z');
+test('weekly report anchors to Monday 10:00 local and previous full week',()=>{
+ assert.equal(period(date),'2026-12-14');
+ assert.equal(period(date,1),'2026-12-07');
+ assert.equal(period(Date.parse('2026-12-13T21:00:00Z')),'2026-12-14');
+ assert.equal(reportTime(date),true);
+ assert.equal(reportTime(date+14*60000),false);
+ assert.equal(reportTime(date-86400000),false);
+});
+test('metrics are opt-in, counters are fixed, feedback is validated, only one vote per account and week',()=>{
+ const a=empty(),b=empty(),send=(type,p={})=>apply(a,{type,...p},date);
+ assert.equal(send('event',{event:'opens'}),null);
+ assert.deepEqual(send('status'),{optIn:false,answered:false,week:'2026-12-14'});
+ assert.equal(send('opt',{value:true}).optIn,true);
+ assert.equal(send('event',{event:'creates',task:'never persist'}),true);
+ assert.equal(send('event',{event:'free text'}),null);
+ assert.equal(actionMetric('__proto__'),null);
+ assert.equal(send('feedback',{rating:5,topic:'contains a task'}),null);
+ assert.deepEqual(send('feedback',{rating:4,topic:'speed'}),{saved:true});
+ assert.deepEqual(send('feedback',{rating:1,topic:'other'}),{duplicate:true});
+ assert.equal(send('status').answered,true);
+ assert.equal(JSON.stringify(a).includes('never persist'),false);
+ const first=send('read',{week:period(date)});
+ const second=apply(b,{type:'read',week:period(date)},date);
+ const text=summary(period(date),[first,second]);
+ assert.match(text,/Активных участников: 1/);assert.match(text,/создать 1/);assert.match(text,/4.0\/5/);assert.match(text,/Скорость: 1/);
+ assert.equal(send('opt',{value:false}).optIn,false);
+ assert.equal(send('read',{week:period(date)}).counts,undefined);
+ assert.equal(apply(a,{type:'status'},date+7*86400000).answered,false);
+});

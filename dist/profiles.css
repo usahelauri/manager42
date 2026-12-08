@@ -161,3 +161,11 @@
 }
 :root[data-theme="neutral"] .tour-sample .tour-add.primary{grid-template-columns:30px minmax(0,1fr)}
 :root[data-theme="neutral"] .tour-sample .add-motif{display:none}
+
+.weekly-pulse{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin:0 0 10px;padding:8px 10px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--fg);font-size:13px;font-weight:600}
+.weekly-pulse span{flex:1 1 152px}
+#metricsSettings{display:grid;gap:7px;padding-block:9px;border-top:1px solid var(--line);font-size:13px}
+#metricsSettings p{color:var(--secondary)}
+.metrics-toggle{display:flex;align-items:center;gap:8px}
+.metrics-toggle input{width:20px;height:20px;flex:none;accent-color:var(--focus)}
+#pulseDialog{max-height:86dvh;overflow:auto}

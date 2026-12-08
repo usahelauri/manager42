@@ -302,9 +302,49 @@ $('#tourBack').onclick=()=>{if(!loading&&step>0)changeStep(step-1);};
 $('#tourNext').onclick=()=>{if(loading)return;if(step===slides.length-1)void closeTour();else changeStep(step+1);};
 tour.addEventListener('cancel',e=>{e.preventDefault();void closeTour();});
 $('#showTutorial').onclick=()=>{settings.close();openTour(true);};
+let metrics=null, dismissedWeek=null;
+const pulse=$('#pulseDialog'), opt=$('#metricsOpt');
+function dismissed(week){
+ try{return localStorage.getItem('oleg-pulse-dismissed')===week||dismissedWeek===week;}
+ catch{return dismissedWeek===week;}
+}
+function showMetrics(){
+ $('#metricsSettings').hidden=!metrics;
+ $('#weeklyPulse').hidden=!metrics||metrics.answered||dismissed(metrics.week);
+ if(metrics)opt.checked=metrics.optIn;
+}
+async function loadMetrics(){
+ if(!state.groupMember||demo)return;
+ try{metrics=await call({action:'metricsStatus'});showMetrics();}catch{/* Task UI is independent. */}
+}
+opt.onchange=async()=>{
+ if(!metrics)return;
+ opt.disabled=true;$('#metricsError').textContent='';
+ try{metrics=await call({action:'metricsOpt',value:opt.checked});}
+ catch(e){$('#metricsError').textContent=e.message;}
+ finally{showMetrics();opt.disabled=false;}
+};
+$('#openWeeklyPulse').onclick=()=>{if(metrics&&!pulse.open){$('#pulseError').textContent='';pulse.showModal();}};
+$('#dismissWeeklyPulse').onclick=()=>{
+ if(!metrics)return;
+ dismissedWeek=metrics.week;
+ try{localStorage.setItem('oleg-pulse-dismissed',dismissedWeek);}catch{}
+ showMetrics();
+};
+$('#pulseClose').onclick=()=>pulse.close();
+$('#pulseForm').onsubmit=async e=>{
+ e.preventDefault();const send=$('#pulseSend');
+ if(send.disabled||!metrics)return;
+ send.disabled=true;$('#pulseError').textContent='';
+ try{
+  await call({action:'metricsFeedback',rating:Number($('#pulseRating').value),topic:$('#pulseTopic').value});
+  metrics.answered=true;showMetrics();pulse.close();
+ }catch(e){$('#pulseError').textContent=e.message;}
+ finally{send.disabled=false;}
+};
 tg?.ready?.();tg?.expand?.();
 $('#demo').hidden=!demo;
 if(tg?.initDataUnsafe?.start_param==='plan'||new URLSearchParams(location.search).get('startapp')==='plan')active='categories';
 $('#add').disabled=true;
-try{state=await call({action:'list'});$('#add').disabled=$('#settings').disabled=false;render();if(!state.tutorialDone)openTour();}
+try{state=await call({action:'list'});$('#add').disabled=$('#settings').disabled=false;render();if(!state.tutorialDone)openTour();void loadMetrics();}
 catch(e){message(e.message,'error');for(const b of document.querySelectorAll('#nav button'))b.disabled=true;}

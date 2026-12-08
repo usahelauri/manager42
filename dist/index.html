@@ -13,6 +13,7 @@
 <main>
 <section class="hero"><p class="kicker" id="day"></p><h1 id="heading">Сегодня</h1><p id="subtitle">Дела на сегодня в одном месте.</p></section>
 <div id="demo" class="demo" hidden>Демо: данные остаются в этом браузере, уведомления не отправляются.</div>
+<aside id="weeklyPulse" class="weekly-pulse" hidden><span>Как вам «Олег» на этой неделе?</span><button type="button" class="minor" id="openWeeklyPulse">Оценить</button><button type="button" class="minor" id="dismissWeeklyPulse" aria-label="Скрыть опрос до следующей недели">Не сейчас</button></aside>
 <nav aria-label="Разделы задач" id="nav"><button data-view="today" aria-pressed="true">Сегодня</button><button data-view="categories">Категории</button><button data-view="done">Готово</button><button data-view="late">Просрочено</button></nav>
 <div id="content" aria-live="polite"><p class="empty">Загружаю задачи…</p></div>
 </main>
@@ -40,6 +41,8 @@
 <form id="categoryForm" hidden><label>Название категории<input id="categoryName" required maxlength="40"></label><div class="panel-actions"><button type="button" class="minor" id="cancelCategory">Отмена</button><button type="submit" class="primary">Сохранить</button></div></form>
 <button class="minor" id="newCategory" type="button">＋ Новая категория</button></section></div>
 <p id="settingsError" class="error" role="alert"></p>
+<section id="metricsSettings" hidden><h3>Статистика использования</h3><p>По желанию. Владелец получает общие цифры без имён, текстов задач и переписок. Выключить статистику можно здесь в любой момент.</p>
+<label class="metrics-toggle"><input type="checkbox" id="metricsOpt"> Учитывать мои действия в общей сводке</label><p id="metricsError" class="error" role="alert"></p></section>
 <button class="minor" id="showTutorial" type="button">Пройти обучение заново</button>
 </div></dialog>
 <dialog id="tourDialog" aria-labelledby="tourTitle"><div class="panel">
@@ -48,5 +51,12 @@
 <div id="tourCategories"></div><p id="tourError" class="error" role="alert"></p>
 <div class="panel-actions"><button type="button" class="minor" id="tourSkip">Пропустить</button><button type="button" class="minor" id="tourBack">Назад</button><button type="button" class="primary" id="tourNext">Дальше</button></div>
 </div></dialog>
+<dialog id="pulseDialog" aria-labelledby="pulseTitle"><form class="panel" id="pulseForm">
+<header><h2 id="pulseTitle">Как вам «Олег»?</h2><button class="close" type="button" id="pulseClose" aria-label="Закрыть опрос">×</button></header>
+<p>Добровольный опрос. Владелец увидит общую оценку и сколько человек выбрали каждый вариант, без имён.</p>
+<label>Удобство<select id="pulseRating" required><option value="">Выберите оценку</option><option value="5">5 · Отлично</option><option value="4">4 · Хорошо</option><option value="3">3 · Нормально</option><option value="2">2 · Неудобно</option><option value="1">1 · Очень неудобно</option></select></label>
+<label>Что улучшить в первую очередь?<select id="pulseTopic" required><option value="">Выберите вариант</option><option value="easy">Всё устраивает</option><option value="speed">Скорость</option><option value="reminders">Напоминания</option><option value="navigation">Разделы и кнопки</option><option value="other">Другое</option></select></label>
+<p id="pulseError" class="error" role="alert"></p><button class="primary" type="submit" id="pulseSend">Отправить отзыв</button>
+</form></dialog>
 <script type="module" src="./app.js"></script>
 </body></html>
