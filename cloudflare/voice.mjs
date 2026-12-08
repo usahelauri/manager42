@@ -21,7 +21,12 @@ export async function transcribe(ai,bytes){
  if(!(a.length>0&&a.length<=cap))throw new Error('audio bounds');
  let binary='';
  for(let i=0;i<a.length;i+=16384)binary+=String.fromCharCode(...a.subarray(i,i+16384));
- const result=await ai.run('@cf/openai/whisper-large-v3-turbo',{audio:btoa(binary),task:'transcribe',vad_filter:true});
+ let result;
+ try{result=await ai.run('@cf/openai/whisper-large-v3-turbo',{audio:btoa(binary),task:'transcribe'});}
+ catch(first){
+  if(a.length>256*1024)throw first;
+  result=await ai.run('@cf/openai/whisper',{audio:Array.from(a)});
+ }
  return typeof result?.text==='string'?result.text.trim().slice(0,1200):'';
 }
 async function announceGuest(user){
@@ -44,6 +49,23 @@ export async function launchVoice(owner,ai){
  const count=name=>results.filter(r=>r.status==='fulfilled'&&r.value===name).length;
  return say(owner,'Голосовые проверены. Telegram принял уведомления для '+count('sent')+' из '+guests.length+' участников. Уже уведомляли: '+count('previous')+'. Не удалось: '+(guests.length-count('sent')-count('previous'))+'.');
 }
+const clockWords={час:1,один:1,два:2,две:2,три:3,четыре:4,пять:5,шесть:6,семь:7,восемь:8,девять:9,десять:10,одиннадцать:11,двенадцать:12};
+export function spokenTime(t){
+ return t.replace(/(^|\s)в\s+(\d{1,2}|час|один|два|две|три|четыре|пять|шесть|семь|восемь|девять|десять|одиннадцать|двенадцать)(?:\s+час(?:а|ов)?)?\s+(утра|дня|вечера|ночи)(?=$|[\s,.!?])/giu,(whole,space,value,period)=>{
+  let h=(clockWords[value.toLowerCase()]??Number(value));
+  if(!Number.isInteger(h)||h<1||h>12)return whole;
+  period=period.toLowerCase();
+  if(period==='дня'||period==='вечера')h=h%12+12;
+  if((period==='ночи'||period==='утра')&&h===12)h=0;
+  return space+'в '+String(h).padStart(2,'0')+':00';
+ });
+}
+function errorCode(e){
+ const numeric=e?.error_code??e?.code??e?.status;
+ if(typeof numeric==='number'&&Number.isSafeInteger(numeric)&&numeric>=100&&numeric<=9999)return ' · '+numeric;
+ const inline=/\b(?:[345]\d{2}|[1345]\d{3})\b/u.exec(String(e?.message??''));
+ return inline?' · '+inline[0]:'';
+}
 export async function handleVoice(m,env){
  if(!direct(m))return;
  const user=m.from.id, file=voiceFile(m);
@@ -60,15 +82,17 @@ export async function handleVoice(m,env){
  const claim=await voiceState(user,{type:'claim',id:m.message_id});
  if(claim==='duplicate')return;
  if(claim==='limit')return say(user,'Сегодня уже расшифровано 10 записей. Следующую задачу отправьте текстом.');
- let text;
+ let text,stage='загрузка из Telegram';
  try{
-  text=await transcribe(env.AI,await downloadVoice(file.file_id,cap));
- }catch{
-  await say(user,'Не удалось расшифровать голосовое. Попробуйте ещё раз или отправьте задачу текстом.');
+  const bytes=await downloadVoice(file.file_id,cap);
+  stage='распознавание в Cloudflare';
+  text=await transcribe(env.AI,bytes);
+ }catch(e){
+  await say(user,'Не удалось расшифровать голосовое. Попробуйте ещё раз или отправьте задачу текстом.'+(user===OWNER?' Этап: '+stage+errorCode(e)+'.':''));
   return 'failed';
  }
  if(!text)return say(user,'В записи не разобрал слова. Говорите ближе к микрофону или отправьте задачу текстом.');
- await message({...m,text,voice:undefined,audio:undefined,document:undefined},{transcript:text});
+ await message({...m,text:spokenTime(text),voice:undefined,audio:undefined,document:undefined},{transcript:text});
  if(user===OWNER)await voiceState(user,{type:'tested'});
  return 'ok';
 }

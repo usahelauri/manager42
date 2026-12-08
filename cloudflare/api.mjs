@@ -23,7 +23,7 @@ export async function downloadVoice(id,limit){
  const path=meta?.file_path;
  if(typeof path!=='string'||!path||!/^[A-Za-z0-9_.\/-]+$/.test(path)||path.split('/').some(s=>!s||s==='.'||s==='..')||meta.file_size>limit)throw new Error('invalid audio path');
  const res=await fetch('https://api.telegram.org/file/bot'+env.OLEG_BOT_TOKEN+'/'+path,{redirect:'error',signal:AbortSignal.timeout(12000)});
- if(!res.ok||!res.body||Number(res.headers.get('Content-Length'))>limit)throw new Error('download failed');
+ if(!res.ok||!res.body||Number(res.headers.get('Content-Length'))>limit)throw Object.assign(new Error('download failed'),{status:res.status});
  const reader=res.body.getReader(), chunks=[];let bytes=0;
  try{
   for(;;){

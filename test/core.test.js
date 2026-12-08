@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {infer,local,parseLocal,taskFields,newTask,complete,nextDue,reminder,quiet,today} from '../tgcloud/lib/core.js';
+import {infer,local,parseLocal,taskFields,newTask,complete,nextDue,reminder,quiet,today,sortCategory,changePreference,profileState,InputError} from '../tgcloud/lib/core.js';
 const time=parseLocal;
 const base={title:'Прайс',category:'market',priority:'red',repeat:'none',due:'2026-12-15T16:00'};
 const make=(o={})=>newTask(taskFields({...base,...o}),'7',time('2026-12-07T10:00'));
@@ -52,4 +52,14 @@ test('today and no-date tasks respect Moscow midnight',()=>{
  const u=make({due:''});
  assert.equal(reminder(u,time('2026-12-16T00:01')),null);
  assert.throws(()=>taskFields({...base,repeat:'daily',due:''}),/дату/);
+});
+test('category sorting defaults to nearest deadline and is a per-profile preference',()=>{
+ const tasks=[{id:'later',priority:'red',due:50},{id:'soon',priority:'green',due:30},{id:'none',priority:'yellow',due:null},{id:'another',priority:'red',due:40}];
+ assert.deepEqual(sortCategory(tasks).map(x=>x.id),['soon','another','later','none']);
+ assert.deepEqual(sortCategory(tasks,'priority').map(x=>x.id),['another','later','none','soon']);
+ assert.equal(tasks[0].id,'later');
+ const a={items:[]},b={items:[]};assert.equal(profileState(a,0).categorySort,'deadline');
+ assert.equal(changePreference(a,{action:'setCategorySort',sort:'priority'}),true);
+ assert.equal(profileState(a,0).categorySort,'priority');assert.equal(profileState(b,0).categorySort,'deadline');
+ assert.throws(()=>changePreference(a,{action:'setCategorySort',sort:'other'}),InputError);
 });

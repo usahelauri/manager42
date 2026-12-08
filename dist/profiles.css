@@ -170,3 +170,7 @@
 .metrics-notice div{flex:1 1 200px}
 .metrics-notice p{margin:4px 0 0;color:var(--secondary)}
 #pulseDialog{max-height:86dvh;overflow:auto}
+
+.category-sort{display:flex;align-items:center;gap:8px;margin:10px 0 3px;color:var(--secondary);font-size:13px}
+.category-sort select{width:auto;min-height:36px;padding:5px 8px}
+.category-sort+.error:empty{display:none}

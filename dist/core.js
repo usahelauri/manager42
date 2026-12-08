@@ -15,16 +15,25 @@ export function setCategory(d,id,value,legacy=true){
  d.categories[id??('custom-'+crypto.randomUUID())]=name;
 }
 export function profileState(d,now,legacy=true){
- return {items:d.items,now,categories:userCategories(d,legacy),theme:d.theme??'neutral',tutorialDone:d.tutorialVersion===2};
+ return {items:d.items,now,categories:userCategories(d,legacy),theme:d.theme??'neutral',categorySort:d.categorySort??'deadline',tutorialDone:d.tutorialVersion===2};
 }
 export function changePreference(d,input,legacy=true){
  if(input.action==='saveCategory')setCategory(d,input.id,input.name,legacy);
  else if(input.action==='setTheme'){
   if(!choice(themes,input.theme))throw new InputError('Неизвестная тема.');
   d.theme=input.theme;
+ } else if(input.action==='setCategorySort'){
+  if(input.sort!=='deadline'&&input.sort!=='priority')throw new InputError('Неизвестная сортировка.');
+  d.categorySort=input.sort;
  } else if(input.action==='finishTutorial')d.tutorialVersion=2;
  else return false;
  return true;
+}
+export function sortCategory(items,sort='deadline'){
+ const ranks={red:0,yellow:1,green:2};
+ const order=(a,b)=>a===b?0:a<b?-1:1;
+ return [...items].sort((a,b)=>(sort==='priority'?order(ranks[a.priority],ranks[b.priority]):0)
+  || order(a.due??Infinity,b.due??Infinity)||order(b.created??0,a.created??0));
 }
 export const levels={green:'Марлины',yellow:'Паникёры',red:'Стартроны'};
 export const repeats={none:'Не повторять',daily:'Каждый день',weekdays:'По будням',weekly:'Каждую неделю',monthly:'Каждый месяц'};

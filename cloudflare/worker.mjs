@@ -27,7 +27,7 @@ async function weekly(now){
 export default {
  async fetch(req,env,ctx){
   const path=new URL(req.url).pathname;
-  if(path==='/health')return json({service:'oleg',release:'voice-drafts-v13',voiceConfigured:Boolean(env.AI),configured:Boolean(OWNER&&env.OLEG_BOT_TOKEN&&env.OLEG_WEBHOOK_SECRET)});
+  if(path==='/health')return json({service:'oleg',release:'voice-and-sort-v14',voiceConfigured:Boolean(env.AI),configured:Boolean(OWNER&&env.OLEG_BOT_TOKEN&&env.OLEG_WEBHOOK_SECRET)});
   if(path!=='/api/tasks'&&path!=='/telegram/webhook')return env.ASSETS.fetch(req);
   if(req.method!=='POST')return error('Метод не поддерживается.',405);
   if(!OWNER||!env.OLEG_BOT_TOKEN||!env.OLEG_WEBHOOK_SECRET)return error('Приложение ещё не подключено.',503);
@@ -60,6 +60,11 @@ export default {
    if(chat?.type==='private'&&chat.id===incoming?.from?.id)actor=incoming.from.id;
    if(direct(body?.message)&&actor===OWNER&&/^\/voice_launch(?:@OlegPitlaneTasksBot)?$/i.test(body.message.text??'')){
     ctx.waitUntil(launchVoice(actor,env.AI).catch(()=>console.error('Voice announcement unavailable')));
+    return json({ok:true});
+   }
+   const replay=body?.message?.reply_to_message;
+   if(direct(body?.message)&&actor===OWNER&&replay?.from?.id===OWNER&&/^\/voice_test(?:@OlegPitlaneTasksBot)?$/i.test(body.message.text??'')&&voiceFile(replay)){
+    ctx.waitUntil(handleVoice({...replay,chat:body.message.chat,message_id:body.message.message_id},env).catch(()=>console.error('Voice test unavailable')));
     return json({ok:true});
    }
    if(direct(body?.message)&&voiceFile(body.message)){

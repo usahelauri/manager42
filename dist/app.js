@@ -1,4 +1,4 @@
-import {cats,themes,profileState,changePreference,userCategories,levels,repeats,local,taskFields,newTask,finishTask,removeCompleted,finishedLate,today,isLate} from './core.js';
+import {cats,themes,profileState,changePreference,userCategories,sortCategory,levels,repeats,local,taskFields,newTask,finishTask,removeCompleted,finishedLate,today,isLate} from './core.js';
 const $=s=>document.querySelector(s), root=$('#content'), editor=$('#editor'), form=$('#form');
 const deleteDialog=$('#deleteDialog');
 let deleting=null;
@@ -100,7 +100,23 @@ function render(){
   root.append(catsEl);
   if(group){
    root.append(mk('h2',null,(state.categories??cats)[group]),btn('＋ Добавить в категорию',()=>openForm(null,group),'minor'));
-   list(null,run.filter(d=>d.category===group),'Здесь пока нет задач.');
+   const wrap=mk('label','category-sort','Сортировать');
+   const select=mk('select');select.setAttribute('aria-label','Сортировка задач в категории');
+   for(const [value,title] of [['deadline','По дедлайну'],['priority','По важности']]){
+    const o=mk('option',null,title);o.value=value;select.append(o);
+   }
+   select.value=state.categorySort??'deadline';
+   const err=mk('p','error');err.setAttribute('role','status');
+   select.onchange=async()=>{
+    const old=state.categorySort??'deadline';
+    if(loading){select.value=old;return;}
+    select.disabled=loading=true;
+    try{state=await call({action:'setCategorySort',sort:select.value});const restore=document.activeElement===select||document.activeElement===document.body;render();if(restore)root.querySelector('.category-sort select')?.focus();}
+    catch(e){select.value=old;err.textContent=e.message;}
+    finally{loading=false;select.disabled=false;}
+   };
+   wrap.append(select);root.append(wrap,err);
+   list(null,sortCategory(run.filter(d=>d.category===group),state.categorySort),'Здесь пока нет задач.');
   }
  }
 }
