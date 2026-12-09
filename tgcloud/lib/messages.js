@@ -16,7 +16,7 @@ const simple=(t)=>t.replace(/\s+/gu,' ').trim();
 const short=(s,n)=>s.length>n?Array.from(s.slice(0,n)).filter(c=>!/^[\uD800-\uDFFF]$/u.test(c)).join('')+'…':s;
 const html=s=>String(s??'').replace(/[<>&]/gu,c=>({'<':'&lt;','>':'&gt;','&':'&amp;'})[c]);
 export const bold=s=>'<b>'+html(s)+'</b>';
-const italic=s=>'<i>'+html(s)+'</i>';
+export const italic=s=>'<i>'+html(s)+'</i>';
 export const greetingTone='Церемониться с вами не буду. К вашим задачам отношусь так, будто от них зависят наши жизни. Того же требую и от вас.';
 export const when=(n)=>{if(!n)return 'Назначить дедлайн';const [d,t]=local(n).split('T');return d.split('-').reverse().join('.')+' в '+t;};
 export const taskText=(f,categories=cats)=>{

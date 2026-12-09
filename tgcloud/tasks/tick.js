@@ -4,15 +4,15 @@ import { activeAccounts } from '../lib/access.js';
 import { delegationDirectory } from '../lib/directory.js';
 import { mutate, read } from '../lib/storage.js';
 import { local, quiet, reminder, userCategories } from '../lib/core.js';
-import { kb, appButton, digest, reminderKeyboard, missedMoveLine, bold, compose, taskText } from '../lib/messages.js';
+import { kb, appButton, digest, reminderKeyboard, missedMoveLine, bold, compose, taskText, italic } from '../lib/messages.js';
 import { reminderLine } from '../lib/reminder-voice.js';
-const releaseId='delegation-section-v29';
+const releaseId='reminder-voice-first-v30';
 const releaseNews=[
  'В «Ближайших» дни сворачиваются, а категории теперь в компактном списке. Обучение показывает, как открыть категорию.',
  'В настройках три темы: «Светлая», «Тёмная» и жёлто-красная «Аркада».',
  'Новые подписи задач: «Простая», «Важная», «Паническая» и «Просрочка».',
  'Поручения от владельца выделены чёрно-белым. В «Поручениях» владелец назначает их, а исполнители видят только свои.',
- 'В напоминаниях остались «Выполнено» и «Открыть задачи». Меняйте срок в карточке задачи.'
+ 'В напоминаниях реплика Олега теперь идёт первой, а эмодзи показывает срочность. Кнопки «Выполнено» и «Открыть задачи» на месте.'
 ].join('\n• ');
 const nightPrompt='Какие задачи поставим, чтобы в ближайшее время получить новые результаты?';
 async function once(user,key,now,make){
@@ -84,9 +84,13 @@ async function tickUser(input,user,now,people){
   await once(user,ev.id,now,live=>{
    const t=live.items.find(x=>x.id===item.id);
    if(!t||reminder(t,now)?.id!==ev.id)return null;
-   const body=t.delegated?(ev.late?'Поручение · Просрочка':'Поручение · за '+ev.label):ev.late?'🚨 ЧП · ПРОСРОЧКА\nДедлайн просрочен':'Напоминание · за '+ev.label;
+   const kind=t.delegated?'Поручение':'Напоминание';
+   const timing=ev.late?'ПРОСРОЧКА':'за '+ev.label;
+   const icon=ev.late?'🚨':ev.lead<=15?'⏰':t.priority==='red'||ev.lead<=60?'⚠️':t.priority==='yellow'?'🔔':'⏳';
    const voice=user===OWNER?(t.lastMissedDue!=null&&!ev.late?missedMoveLine(t)+' '+reminderLine(t,ev):reminderLine(t,ev)):ev.late?'Задача ещё открыта. Отметьте её, когда закончите.':'Проверьте, всё ли идёт по плану.';
-   return {text:compose(body,taskText(t,userCategories(live,user===OWNER)),voice),reply_markup:reminderKeyboard(t,now)};
+   const details=taskText(t,userCategories(live,user===OWNER));
+   const text=bold(icon+' '+voice)+'\n\n'+bold(kind+' · '+timing)+'\n'+italic(details);
+   return {text,reply_markup:reminderKeyboard(t,now)};
   });
  }
 }
