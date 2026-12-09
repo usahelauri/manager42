@@ -6,13 +6,13 @@ import { mutate, read } from '../lib/storage.js';
 import { local, quiet, reminder, userCategories } from '../lib/core.js';
 import { kb, appButton, digest, reminderKeyboard, missedMoveLine, bold, compose, taskText, italic } from '../lib/messages.js';
 import { reminderLine } from '../lib/reminder-voice.js';
-const releaseId='reminder-voice-first-v30';
+const releaseId='clean-reminder-voice-v32';
 const releaseNews=[
  'В «Ближайших» дни сворачиваются, а категории теперь в компактном списке. Обучение показывает, как открыть категорию.',
  'В настройках три темы: «Светлая», «Тёмная» и жёлто-красная «Аркада».',
  'Новые подписи задач: «Простая», «Важная», «Паническая» и «Просрочка».',
  'Поручения от владельца выделены чёрно-белым. В «Поручениях» владелец назначает их, а исполнители видят только свои.',
- 'В напоминаниях реплика Олега теперь идёт первой, а эмодзи показывает срочность. Кнопки «Выполнено» и «Открыть задачи» на месте.'
+ 'В напоминаниях реплика Олега идёт первой. Тон по-прежнему строже к дедлайну, но без мата и оскорблений.'
 ].join('\n• ');
 const nightPrompt='Какие задачи поставим, чтобы в ближайшее время получить новые результаты?';
 async function once(user,key,now,make){

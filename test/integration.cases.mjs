@@ -93,7 +93,8 @@ test('private scheduled reminders escalate by priority and rotate after the dead
  assert.equal(reminderVoiceCount,50);
  assert.equal(lines.size,50);
  for(const line of lines)assert.doesNotMatch(line,/формул|пит.лейн|финиш|последний круг|красный флаг|на орбиту/iu);
- assert.ok([...lines].some(l=>l.includes('хуйло, решил нас всех тут подставить')));
+ for(const line of lines)assert.doesNotMatch(line,/бля[дт]|хуй|ху[еяё]в|пизд|[её]бан|за[её]б|про[её]б|долбо[её]б|мудак|гандон|засранец|раздолбай/iu);
+ assert.ok([...lines].some(l=>l.startsWith('Ты обещал себе закончить к этому сроку.')));
  try{
   Date.now=()=>parseLocal('2026-12-01T10:00');
   const due=parseLocal('2026-12-09T17:00');
