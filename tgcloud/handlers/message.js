@@ -2,6 +2,7 @@ import { api } from 'sdk';
 import { OWNER, allowed } from '../lib/config.js';
 import { infer, InputError, userCategories } from '../lib/core.js';
 import { mutate } from '../lib/storage.js';
+import { storeDelegateNames } from '../lib/directory.js';
 import { kb, appKeyboard, bold, compose, greetingTone, taskText, actionLink } from '../lib/messages.js';
 
 export default async function (msg,options={}) {
@@ -14,6 +15,13 @@ export default async function (msg,options={}) {
  if(!options.transcript&&/^\/(start|help|tasks)(?:\s|$)/u.test(text)){
   await mutate(user,d=>{d.enabled=true;});
   return say('Привет! Я Олег. Помогаю разложить дела по полочкам и напоминаю о сроках.\n\n'+greetingTone+'\n\nНапишите задачу, например: «Личное, позвонить маме завтра в 15:00». Перед сохранением покажу черновик.');
+ }
+ if(!options.transcript&&/^\/delegate_names(?:\s|$)/u.test(text)){
+  if(user!==OWNER)return say('Для подсказки отправьте /help.');
+  try{
+   const names=await storeDelegateNames(user,text.replace(/^\/delegate_names\s*/u,''));
+   return say('Исполнители сохранены: '+names.join(', ')+'.');
+  }catch(e){if(e instanceof InputError)return say(e.message);throw e;}
  }
  if(!options.transcript&&text.startsWith('/'))return say('Для подсказки отправьте /help.');
  if(!Number.isSafeInteger(msg.message_id)||msg.message_id<1)return;

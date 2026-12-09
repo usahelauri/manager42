@@ -1,5 +1,6 @@
 import { api } from 'sdk';
-import { OWNER, accounts, delegates } from '../lib/config.js';
+import { OWNER, accounts } from '../lib/config.js';
+import { delegationDirectory } from '../lib/directory.js';
 import { mutate, read } from '../lib/storage.js';
 import { local, quiet, reminder, userCategories } from '../lib/core.js';
 import { kb, appButton, digest, reminderKeyboard, missedMoveLine, bold, compose, taskText } from '../lib/messages.js';
@@ -31,8 +32,8 @@ async function once(user,key,now,make){
   console.error('Notification delivery failed',e?.error_code??'transport');
  }
 }
-async function delegationUpdates(user,now){
- const person=delegates().find(p=>p.id===user);
+async function delegationUpdates(user,now,people){
+ const person=people.find(p=>p.id===user);
  if(!person||!OWNER)return;
  const d=await read(user);
  const candidates=d.items.filter(t=>t.delegated&&t.due<=now||t.delegated&&t.done);
@@ -59,7 +60,7 @@ async function delegationUpdates(user,now){
   if(t.done)await notifyOne(t,'done');
  }
 }
-async function tickUser(input,user,now){
+async function tickUser(input,user,now,people){
  const d=await read(user);if(!d.enabled)return;
  const [day,hm]=local(now).split('T');
  const h=Number(hm.slice(0,2)), minute=Number(hm.slice(3)), mins=60*h+minute;
@@ -74,7 +75,7 @@ async function tickUser(input,user,now){
  });
  if(input?.daily==='evening'||(mins>=1290&&mins<1295))await once(user,'evening:'+day,now,()=>({text:bold(nightPrompt),...(plan?{reply_markup:kb([plan])}:{})}));
  if(input?.daily)return;
- await delegationUpdates(user,now);
+ await delegationUpdates(user,now,people);
  let count=0;
  const queue=d.items.map(x=>[x,reminder(x,now)]).filter(([,e])=>e&&!d.delivered[e.id]).sort(([x,xe],[y,ye])=>Number(ye.late)-Number(xe.late)||x.due-y.due);
  for(const [item,ev] of queue){
@@ -91,6 +92,7 @@ async function tickUser(input,user,now){
 
 export default async function(input){
  const now=Date.now();if(quiet(now))return;
- const results=await Promise.allSettled(accounts().map(user=>tickUser(input,user,now)));
+ const people=OWNER?await delegationDirectory().catch(()=>[]):[];
+ const results=await Promise.allSettled(accounts().map(user=>tickUser(input,user,now,people)));
  if(results.some(r=>r.status==='rejected'))console.error('One or more notification schedules failed.');
 }

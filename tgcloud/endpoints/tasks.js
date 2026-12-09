@@ -1,5 +1,6 @@
 import { EndpointError, api } from 'sdk';
-import { OWNER, allowed, delegates } from '../lib/config.js';
+import { OWNER, allowed } from '../lib/config.js';
+import { delegationDirectory } from '../lib/directory.js';
 import { read, mutate } from '../lib/storage.js';
 import { InputError, taskFields, newTask, finishTask, removeCompleted, updateTask, pendingDraft, profileState, changePreference, userCategories } from '../lib/core.js';
 
@@ -16,7 +17,7 @@ export default async function(input,ctx){
  try{
   if(input.action==='delegateList'||input.action==='delegateCreate'){
    if(!legacy)throw new InputError('Действие доступно только владельцу.');
-   const people=delegates();
+   const people=await delegationDirectory();
    if(input.action==='delegateList'){
     const items=(await Promise.all(people.map(async ({id,name})=>(await read(id)).items
      .filter(t=>t.delegated===true).map(({title,due,done,repeat,completed,lastMissedDue})=>({title,due,done,repeat,completed,lastMissedDue,name}))))).flat();

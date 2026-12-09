@@ -381,3 +381,13 @@ test('only the three new themes are offered; retired preferences fall back witho
  }
  await assert.rejects(app({action:'setTheme',theme:'race'},ctx),/Неизвестная тема/);
 });
+test('private owner can name an invited delegate, guest and invalid suffix cannot change names',async()=>{
+ reset();
+ const {storeDelegateNames,delegationDirectory}=await import('../tgcloud/lib/directory.js');
+ await assert.rejects(storeDelegateNames(271828,'1828=Не владелец'),/только владельцу/);
+ await assert.rejects(storeDelegateNames(owner,'1828=Новое имя;0000=Не приглашён'),/имена не изменены/i);
+ assert.equal((await delegationDirectory())[0].name,'Тестовый исполнитель');
+ await message({chat,from:{id:owner},message_id:80,text:'/delegate_names 1828=Новое имя'});
+ assert.match(sent.at(-1).text,/Исполнители сохранены: Новое имя/);
+ assert.equal((await app({action:'delegateList'},ctx)).people[0].name,'Новое имя');
+});
