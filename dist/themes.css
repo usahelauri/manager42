@@ -18,45 +18,24 @@ main{padding-top:27px}
 :root:is([data-theme=neutral],[data-welcome]) :is(.row,.cats button){background:#fff}
 :root:is([data-theme=neutral],[data-welcome]) .row.openlate{background:#fff6f6}
 :root:is([data-theme=neutral],[data-welcome]) :is(nav button,.minor,.close){border-color:#e3e3e3}
-:root:is([data-theme=dark],[data-theme=arcade]):not([data-welcome]){
+:root[data-theme=dark]:not([data-welcome]){
  color-scheme:dark;--bg:#101116;--fg:#f6f7fa;--secondary:#c2c6d1;--surface:#191d27;--line:#555d70;
  --hover:#313b54;--action:#e1e9fa;--on-action:#141a29;--focus:#99baff;--accent:#8daeff;
  --green:#bcf5d6;--green-bg:#173a2b;--yellow:#ffe6a3;--yellow-bg:#473612;--red:#ffd0d5;--red-bg:#4a2230;
 }
-:root:is([data-theme=dark],[data-theme=arcade]):not([data-welcome]) .row{background:var(--surface)}
-:root:is([data-theme=dark],[data-theme=arcade]):not([data-welcome]) .row.openlate{border-color:var(--red)}
-:root:is([data-theme=dark],[data-theme=arcade]):not([data-welcome]) .delegated-card.row{background:#fff;border-color:#222}
-:root:is([data-theme=dark],[data-theme=arcade]):not([data-welcome]) :is(nav [aria-pressed=true],.primary:not(#add,.tour-add)){background:var(--action);color:var(--on-action);border-color:var(--action)}
-:root:is([data-theme=dark],[data-theme=arcade]):not([data-welcome]) .primary:not(#add,.tour-add):hover{filter:brightness(.92)}
-:root:is([data-theme=dark],[data-theme=arcade]):not([data-welcome]) textarea::placeholder{color:var(--secondary)}
+:root[data-theme=dark]:not([data-welcome]) .row{background:var(--surface)}
+:root[data-theme=dark]:not([data-welcome]) .row.openlate{border-color:var(--red)}
+:root[data-theme=dark]:not([data-welcome]) .delegated-card.row{background:#fff;border-color:#222}
+:root[data-theme=dark]:not([data-welcome]) :is(nav [aria-pressed=true],.primary:not(#add,.tour-add)){background:var(--action);color:var(--on-action);border-color:var(--action)}
+:root[data-theme=dark]:not([data-welcome]) .primary:not(#add,.tour-add):hover{filter:brightness(.92)}
+:root[data-theme=dark]:not([data-welcome]) textarea::placeholder{color:var(--secondary)}
 :root[data-theme=dark]:not([data-welcome]) body{background:radial-gradient(ellipse at 70% 0%,#202e4c 0%,#101116 55%) fixed}
 :root[data-theme=dark]:not([data-welcome]) .hero{border-bottom:1px solid var(--line);padding-bottom:1px}
 :root[data-theme=dark]:not([data-welcome]) :is(#add,.tour-add).primary{--cta-chip:#293b6240;--cta-edge:#9abcff}
-:root[data-theme=dark]:not([data-welcome]) .add-motif::before{content:'△ ○ × □';font:650 13px/26px system-ui;white-space:nowrap;position:absolute;right:0}
+:root[data-theme=dark]:not([data-welcome]) .add-motif{display:none}
+:root[data-theme=dark]:not([data-welcome]) :is(#add,.tour-add).primary{grid-template-columns:34px minmax(0,1fr)}
 :root[data-theme=dark]:not([data-welcome]) :is(nav button,.check){border-radius:999px}
-:root[data-theme=arcade]:not([data-welcome]){
- --bg:#10101c;--fg:#f6f4ff;--secondary:#c1bfd2;--surface:#1a1b2c;--line:#575a82;--hover:#2e3150;
- --action:#dacdff;--on-action:#171126;--focus:#bdbaff;--accent:#999dff;
-}
-:root[data-theme=arcade]:not([data-welcome]) .hero{
- padding:15px 14px 0;border:1px solid var(--line);
- background:linear-gradient(90deg,#1a1b2c 0%,#1a1b2c 52%,#1a1b2c00 100%),url('./assets/pixel-maze.svg') right center/150px 112px no-repeat,var(--surface);
-}
-:root[data-theme=arcade]:not([data-welcome]) .hero .kicker{letter-spacing:.11em}
-:root[data-theme=arcade]:not([data-welcome]) :is(nav button,.cats button,.near-day-head,.near-count,.check,#add,.tour-add,.add-plus){border-radius:3px}
-:root[data-theme=arcade]:not([data-welcome]) :is(#add,.tour-add).primary{--cta-chip:#1d123d25;--cta-edge:#bfb5ec}
-:root[data-theme=arcade]:not([data-welcome]) .add-motif::before{content:'';position:absolute;right:15px;top:10px;width:6px;height:6px;background:#1f1742;box-shadow:-10px 0 #1f1742,10px 0 #1f1742}
-:root[data-theme=arcade]:not([data-welcome]) .prio::before{content:'';display:inline-block;width:7px;height:7px;background:currentColor;margin-right:5px}
-:root[data-theme=arcade]:not([data-welcome]) .prio.yellow::before{transform:rotate(45deg)}
-:root[data-theme=arcade]:not([data-welcome]) .prio.red::before{clip-path:polygon(50% 0,100% 100%,0 100%)}
-@media(max-width:360px){:root[data-theme=arcade]:not([data-welcome]) .hero{background-size:100% 100%,100px 100px,auto}.row{padding-inline:9px}}
-/* Delegated cards never inherit colour, even when late. */
-:root .row.delegated-card,:root .row.delegated-card.openlate,
-:root:is([data-theme=neutral],[data-welcome],[data-theme=dark],[data-theme=arcade]) .row.delegated-card.openlate{
- background:#fff;color:#141414;border-color:#262626;
-}
-:root .row.delegated-card :is(.task,.meta,.late,.done-tag){color:#141414;background:transparent}
-:root .row.delegated-card .check{background:#141414;color:#fff;border-color:#141414}
+@media(max-width:360px){.row{padding-inline:9px}}
 
 /* Compact phone navigation: one row per category and collapsible day groups. */
 .near-day{display:block;padding:7px 0;border-bottom:0}
@@ -86,3 +65,55 @@ main[data-view=categories] .hero .kicker{display:none}
 :root main[data-view=categories] .hero h1{font-size:clamp(28px,6.8vw,42px);margin:0 0 4px}
 :root main[data-view=categories] .hero #subtitle{margin:0 0 6px}
 main[data-view=categories] nav{padding-bottom:6px}
+
+/* Yellow arcade cabinet, red fascia, ink borders and original pixel art. */
+:root[data-theme=arcade]:not([data-welcome]){
+ color-scheme:light;--bg:#ffdb39;--fg:#281911;--secondary:#614019;--surface:#fff4c5;--line:#281911;--hover:#ffe96e;
+ --action:#b52620;--on-action:#fff9de;--focus:#79411e;--accent:#b52620;
+ --green:#17512d;--green-bg:#cfeebb;--yellow:#593705;--yellow-bg:#ffc942;--red:#821718;--red-bg:#ffccbc;
+}
+:root[data-theme=arcade]:not([data-welcome]) body{background-color:var(--bg);background-image:repeating-linear-gradient(0deg,#b77b0c28 0 1px,transparent 1px 9px)}
+:root[data-theme=arcade]:not([data-welcome]) .shell{background:var(--bg);box-shadow:0 0 0 2px var(--line);min-height:100dvh}
+:root[data-theme=arcade]:not([data-welcome]) .mast{
+ padding:12px 16px 21px;color:var(--on-action);background:
+ repeating-conic-gradient(#281911 0% 25%,#ffdb39 0% 50%) bottom/12px 12px repeat-x,
+ var(--action);border-bottom:2px solid var(--line);
+}
+:root[data-theme=arcade]:not([data-welcome]) .mast #settings{background:#ffdb39;color:var(--fg);border:2px solid var(--line);border-radius:0;margin:0}
+:root[data-theme=arcade]:not([data-welcome]) .brand strong{color:var(--on-action);font-size:25px;letter-spacing:.02em}
+:root[data-theme=arcade]:not([data-welcome]) .mark{border:2px solid #fff4c5;border-radius:4px;box-shadow:3px 3px #671a17}
+:root[data-theme=arcade]:not([data-welcome]) main{padding-top:15px}
+:root[data-theme=arcade]:not([data-welcome]) .hero{
+ padding:12px min(25%,100px) 11px 12px;margin:0 0 11px;min-height:106px;border:2px solid var(--line);box-shadow:4px 4px var(--action);
+ background:var(--surface) url('./assets/pixel-maze.svg') right 6px center/82px 82px no-repeat;
+}
+:root[data-theme=arcade]:not([data-welcome]) .hero h1{font-size:clamp(29px,8.5vw,47px);letter-spacing:-.03em;font-weight:700}
+:root[data-theme=arcade]:not([data-welcome]) .hero #subtitle{margin:0;font-size:13px}
+:root[data-theme=arcade]:not([data-welcome]) .hero .kicker{letter-spacing:.06em;font-weight:700}
+:root[data-theme=arcade]:not([data-welcome]) :is(nav button,.minor,.close,.check,.near-day-head,.near-count,.cats button,.later-tasks,dialog,.row,.empty,.demo){border-radius:0;border-color:var(--line)}
+:root[data-theme=arcade]:not([data-welcome]) :is(nav button,.check,.near-count){background:#ffe268;border-width:2px}
+:root[data-theme=arcade]:not([data-welcome]) :is(nav [aria-pressed=true],.primary:not(#add,.tour-add)){background:var(--action);color:var(--on-action);border:2px solid var(--line);border-radius:0}
+:root[data-theme=arcade]:not([data-welcome]) .near-day-head{background:#ffec85;border-width:2px;box-shadow:2px 2px #c88b14}
+:root[data-theme=arcade]:not([data-welcome]) .near-current .near-day-head{border-inline-start:6px solid var(--action)}
+:root[data-theme=arcade]:not([data-welcome]) .row:not(.delegated-card){background:var(--surface);border-width:2px;border-radius:0;box-shadow:3px 3px #b52620a8}
+:root[data-theme=arcade]:not([data-welcome]) .row.openlate:not(.delegated-card){background:#ffe2ae;border-color:var(--action)}
+:root[data-theme=arcade]:not([data-welcome]) :is(footer,dialog){background:var(--bg);border-width:2px}
+:root[data-theme=arcade]:not([data-welcome]) :is(#add,.tour-add).primary{--cta-chip:#711a17;--cta-edge:var(--line);border:2px solid var(--line);border-radius:0;box-shadow:4px 4px var(--line)}
+:root[data-theme=arcade]:not([data-welcome]) :is(#add,.tour-add).primary:active{transform:translate(3px,3px);box-shadow:none}
+:root[data-theme=arcade]:not([data-welcome]) .add-plus{border-radius:0;border:1px solid #fff4c5}
+:root[data-theme=arcade]:not([data-welcome]) .add-motif::before{content:'';position:absolute;right:15px;top:10px;width:6px;height:6px;background:#ffe268;box-shadow:-10px 0 #ffe268,10px 0 #ffe268}
+:root[data-theme=arcade]:not([data-welcome]) :is(#content,.tour-sample) .cats button{border:2px solid var(--line);border-radius:0;background:var(--surface)}
+:root[data-theme=arcade]:not([data-welcome]) :is(#content,.tour-sample) .cats .selected{border-color:var(--action);box-shadow:inset 4px 0 var(--action)}
+:root[data-theme=arcade]:not([data-welcome]) .category-glyph{background:var(--action);box-shadow:4px 4px #d69424}
+:root[data-theme=arcade]:not([data-welcome]) .prio::before{content:'';display:inline-block;width:7px;height:7px;background:currentColor;margin-right:5px;border-radius:50%}
+:root[data-theme=arcade]:not([data-welcome]) .prio.yellow::before{border-radius:0;transform:rotate(45deg)}
+:root[data-theme=arcade]:not([data-welcome]) .prio.red::before{border-radius:0;clip-path:polygon(50% 0,100% 100%,0 100%)}
+:root[data-theme=arcade]:not([data-welcome]) main[data-view=categories] .hero{min-height:0;padding:4px 0 5px;border:0;box-shadow:none;background:none}
+:root[data-theme=arcade]:not([data-welcome]) .row.delegated-card{background:#fff;border-color:#262626;box-shadow:none}
+@media (max-width:350px){:root[data-theme=arcade]:not([data-welcome]) .hero{background-size:59px 59px}}
+@media(prefers-reduced-motion:reduce){:root[data-theme=arcade]:not([data-welcome]) :is(#add,.tour-add).primary:active{transform:none}}
+:root[data-theme=arcade]:not([data-welcome]) #nav{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px}
+:root[data-theme=arcade]:not([data-welcome]) #nav button{
+ padding-inline:2px;white-space:nowrap;min-width:0;font-size:clamp(10px,2.95vw,12px)
+}
+:root[data-theme=arcade]:not([data-welcome]) .row.delegated-card .check{background:#141414;color:#fff;border-color:#141414}
