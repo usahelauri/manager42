@@ -4,9 +4,9 @@ import { mutate, read } from '../lib/storage.js';
 import { local, quiet, reminder, userCategories } from '../lib/core.js';
 import { kb, appButton, digest, reminderKeyboard, missedMoveLine, bold, compose, taskText } from '../lib/messages.js';
 import { reminderLine } from '../lib/reminder-voice.js';
-const releaseId='compact-task-navigation-v24';
+const releaseId='compact-task-guide-v25';
 const releaseNews=[
- 'Дни в «Ближайших» можно сворачивать, а категории теперь идут компактным списком.',
+ 'Дни в «Ближайших» можно сворачивать, а категории теперь идут компактным списком. Обучение показывает, как открыть категорию.',
  'В настройках три новые темы: «Светлая», «Тёмная» и «Аркада».',
  'У задач новые подписи: «Простая», «Важная», «Паническая» и «Просрочка».',
  'Поручения от владельца выделены чёрно-белым и подписаны «Поручение».',

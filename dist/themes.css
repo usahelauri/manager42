@@ -67,17 +67,17 @@ main{padding-top:27px}
 .near-day-body{padding-top:2px}
 .near-chevron,.category-arrow{width:7px;height:7px;border:solid currentColor;border-width:0 1.5px 1.5px 0;transform:rotate(45deg);color:var(--secondary)}
 .near-day[open] .near-chevron{transform:rotate(225deg)}
-#content .cats{display:grid;grid-template-columns:minmax(0,1fr);gap:4px}
-#content .cats button{display:grid;grid-template-columns:16px minmax(0,1fr) auto 10px;justify-content:initial;align-items:center;min-height:44px;gap:8px;padding:7px 10px;border-radius:10px}
-#content .cats .category-count{white-space:nowrap;opacity:1}
+:is(#content,.tour-sample) .cats{display:grid;grid-template-columns:minmax(0,1fr);gap:4px}
+:is(#content,.tour-sample) .cats button{display:grid;grid-template-columns:16px minmax(0,1fr) auto 10px;justify-content:initial;align-items:center;min-height:44px;gap:8px;padding:7px 10px;border-radius:10px}
+:is(#content,.tour-sample) .cats .category-count{white-space:nowrap;opacity:1}
 .category-arrow{transform:rotate(-45deg)}
 .category-glyph{display:block;width:13px;height:10px;border:1.5px solid currentColor;border-radius:3px;opacity:.76}
-:root[data-theme=dark]:not([data-welcome]) #content .cats button{background:linear-gradient(180deg,var(--hover),var(--surface));border-radius:16px}
+:root[data-theme=dark]:not([data-welcome]) :is(#content,.tour-sample) .cats button{background:linear-gradient(180deg,var(--hover),var(--surface));border-radius:16px}
 :root[data-theme=dark]:not([data-welcome]) .category-glyph{border-radius:50%;width:11px;height:11px;color:#b9ccff}
-:root[data-theme=dark]:not([data-welcome]) #content .cats .selected{outline:1px solid var(--focus)}
-:root[data-theme=arcade]:not([data-welcome]) #content .cats button{border-radius:3px}
+:root[data-theme=dark]:not([data-welcome]) :is(#content,.tour-sample) .cats .selected{outline:1px solid var(--focus)}
+:root[data-theme=arcade]:not([data-welcome]) :is(#content,.tour-sample) .cats button{border-radius:3px}
 :root[data-theme=arcade]:not([data-welcome]) .category-glyph{width:8px;height:8px;border:0;border-radius:0;background:#bdbaff;box-shadow:4px 4px #6978ff80}
-:root[data-theme=arcade]:not([data-welcome]) #content .cats .selected{border-color:var(--focus);box-shadow:inset 4px 0 var(--focus)}
+:root[data-theme=arcade]:not([data-welcome]) :is(#content,.tour-sample) .cats .selected{border-color:var(--focus);box-shadow:inset 4px 0 var(--focus)}
 :root[data-theme=arcade]:not([data-welcome]) :is(#add,.tour-add).primary{box-shadow:0 3px 0 #7961c8}
 :root[data-theme=dark]:not([data-welcome]) :is(#add,.tour-add).primary{box-shadow:0 2px 0 #738fc3,0 0 16px #7896e442}
 main[data-view=categories]{padding-top:8px}

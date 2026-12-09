@@ -94,6 +94,12 @@ function paintAvatar(){
  const portrait=$('#avatar');
  if(portrait.getAttribute('src')!==next)portrait.src=next;
 }
+function categoryRow(caption,count,selected,select){
+ const b=btn('',select,selected?'selected':'');b.setAttribute('aria-pressed',String(selected));
+ const glyph=mk('span','category-glyph');glyph.setAttribute('aria-hidden','true');
+ const arrow=mk('span','category-arrow');arrow.setAttribute('aria-hidden','true');
+ b.append(glyph,mk('span','category-title',caption),mk('small','category-count',count+' открыто'),arrow);return b;
+}
 function render(){
  root.closest('main').dataset.view=active;
  $('#delegateOpen').hidden=!state.canDelegate;
@@ -134,10 +140,8 @@ function render(){
  if(active==='categories'){
   const catsEl=mk('div','cats');
   for(const [id,caption] of Object.entries(state.categories??cats)){
-   const b=btn('',()=>{group=id;render();root.querySelector('.cats .selected')?.focus();},group===id?'selected':'');b.setAttribute('aria-pressed',String(group===id));
-   const glyph=mk('span','category-glyph');glyph.setAttribute('aria-hidden','true');
-   const arrow=mk('span','category-arrow');arrow.setAttribute('aria-hidden','true');
-   b.append(glyph,mk('span','category-title',caption),mk('small','category-count',run.filter(d=>d.category===id).length+' открыто'),arrow);catsEl.append(b);
+   const select=()=>{group=id;render();root.querySelector('.cats .selected')?.focus();};
+   catsEl.append(categoryRow(caption,run.filter(d=>d.category===id).length,group===id,select));
   }
   root.append(catsEl);
   if(group){
@@ -316,9 +320,9 @@ $('#theme').onchange=async e=>{
  finally{e.target.disabled=false;}
 };
 const slides=[
- {title:'Привет, я Олег',paragraphs:['Помогаю структурировать время: разбиваю дела по категориям и показываю, чем заняться сегодня.','О сроках напоминаю в Telegram.', 'Церемониться с вами не буду. К вашим задачам отношусь так, будто от них зависят наши жизни. Того же требую и от вас.', 'Выберите тему или оставьте нейтральную белую.']},
+ {title:'Привет, я Олег',paragraphs:['Помогаю структурировать время: разбиваю дела по категориям и показываю, чем заняться сегодня.','О сроках напоминаю в Telegram.', 'Церемониться с вами не буду. К вашим задачам отношусь так, будто от них зависят наши жизни. Того же требую и от вас.', 'Выберите тему: «Светлая», «Тёмная» или «Аркада». Можно оставить светлую.']},
  {title:'Что в разделе «Ближайшие»',paragraphs:['Здесь задачи на сегодня, завтра и послезавтра. Нажмите на любую, чтобы изменить срок. Задачи без даты остаются в блоке «Назначить дедлайн».','В «Готово» хранятся задачи, закрытые вовремя. В «Просрочено» видны все задачи, срок которых прошёл, даже если вы закрыли их позже.']},
- {title:'Разложите дела по категориям',paragraphs:['Для начала подойдут «Личное», «Работа» и «Досуг». Можно оставить свои категории, добавить новую или переименовать существующую прямо здесь.','При переименовании все задачи останутся в той же категории.']},
+ {title:'Разложите дела по категориям',paragraphs:['Категории идут списком. Нажмите на строку, чтобы увидеть дела и сколько из них ещё открыто. Для начала подойдут «Личное», «Работа» и «Досуг».','Категорию можно добавить или переименовать прямо здесь. При переименовании её задачи останутся на месте.']},
  {title:'Как добавить и закрыть задачу',paragraphs:['Нажмите «Новая задача». Впишите дело, выберите категорию и важность, добавьте дедлайн, если он известен.','Можно написать задачу боту в личку: он покажет, что понял, а вы подтвердите. Когда закончите, нажмите «Выполнено» в приложении или в сообщении от бота.']},
  {title:'Цвета и просрочка',levels:[
   ['green','Простая','Простые, несрочные задачи, которые всё равно нужно сделать.'],
@@ -355,6 +359,20 @@ function tourSample(){
   };
   const show=id=>{
    for(const node of nav.children)node.setAttribute('aria-pressed',String(node.dataset.sample===id));
+   if(id==='categories'){
+    const list=mk('div','cats'), sample=mk('div','tour-sample-detail');
+    const examples=[
+     ['Личное','Сверить список покупок','green'],
+     ['Работа','Подготовить прайс','yellow'],
+     ['Досуг','Выбрать фильм','green']
+    ];
+    const choose=index=>{
+     Array.from(list.children).forEach((el,i)=>{el.setAttribute('aria-pressed',String(i===index));el.classList.toggle('selected',i===index);});
+     sample.replaceChildren(row(examples[index][1],examples[index][2],'Пример открытой задачи'));
+    };
+    examples.forEach(([name],i)=>list.append(categoryRow(name,1,false,()=>choose(i))));
+    detail.replaceChildren(list,sample);choose(0);return;
+   }
    detail.replaceChildren(row(...views[id].slice(1)));
    if(id==='today')detail.append(row('Сверить список покупок','yellow','Завтра · 14:00'),mk('p','tour-note','Послезавтра · нет задач'),mk('p','tour-note','Назначить дедлайн · задачи без срока'));
   };
