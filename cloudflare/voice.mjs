@@ -1,10 +1,11 @@
 import {api,downloadVoice} from './api.mjs';
-import {OWNER,accounts,allowed} from './config.mjs';
+import {OWNER} from './config.mjs';
 import {voiceState} from './storage.mjs';
+import {activeAccounts,hasAccess} from '../bot/lib/access.js';
 import message from '../bot/handlers/message.js';
 import {bold,appKeyboard} from '../bot/lib/messages.js';
 const cap=1024*1024;
-export const direct=m=>Number.isSafeInteger(m?.from?.id)&&allowed(m.from.id)&&m.chat?.type==='private'&&m.chat.id===m.from.id;
+export const direct=async m=>Number.isSafeInteger(m?.from?.id)&&m.chat?.type==='private'&&m.chat.id===m.from.id&&await hasAccess(m.from.id);
 const say=(user,text)=>api.sendMessage({chat_id:user,text:bold(text),parse_mode:'HTML',reply_markup:appKeyboard()});
 const notice='«Олег» теперь принимает голосовые до одной минуты. Для расшифровки бот передаёт в Cloudflare только запись, которую вы отправили ему в личку. Аудио в базе задач не хранится. Перед сохранением я покажу текст и предложу подтвердить задачу.';
 export function voiceFile(m){
@@ -40,7 +41,7 @@ export async function launchVoice(owner,ai){
  if(owner!==OWNER||!ai)return;
  if(!(await voiceState(OWNER,{type:'status'})).tested)return say(owner,'Сначала пришлите голосовое, чтобы проверить расшифровку. Задачу подтверждать не нужно.');
  await voiceState(OWNER,{type:'launch'});
- const guests=accounts().filter(u=>u!==OWNER);
+ const guests=(await activeAccounts()).filter(u=>u!==OWNER);
  const results=await Promise.allSettled(guests.map(announceGuest));
  const count=name=>results.filter(r=>r.status==='fulfilled'&&r.value===name).length;
  return say(owner,'Голосовые проверены. Telegram принял уведомления для '+count('sent')+' из '+guests.length+' участников. Уже уведомляли: '+count('previous')+'. Не удалось: '+(guests.length-count('sent')-count('previous'))+'.');
@@ -63,7 +64,7 @@ function errorCode(e){
  return inline?' · '+inline[0]:'';
 }
 export async function handleVoice(m,env){
- if(!direct(m))return;
+ if(!(await direct(m)))return;
  const user=m.from.id, file=voiceFile(m);
  if(!file)return;
  if(!env.AI)return say(user,'Расшифровка пока недоступна. Отправьте задачу текстом.');

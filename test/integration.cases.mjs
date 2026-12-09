@@ -391,3 +391,17 @@ test('private owner can name an invited delegate, guest and invalid suffix canno
  assert.match(sent.at(-1).text,/Исполнители сохранены: Новое имя/);
  assert.equal((await app({action:'delegateList'},ctx)).people[0].name,'Новое имя');
 });
+test('private owner adds two named invitees without sending messages to them; guests cannot invite',async()=>{
+ reset();
+ const {inviteDelegates}=await import('../tgcloud/lib/directory.js');
+ const existing=271828, id1=700001, id2=700002;
+ await assert.rejects(inviteDelegates(existing,'700001=А'),/только владельцу/);
+ await assert.rejects(app({action:'list'},{initData:{user:{id:id1}}}),/Доступ/);
+ await message({chat,from:{id:owner},message_id:92,text:'/delegate_invite 700001=Первый;700002=Второй'});
+ assert.equal(sent.length,1);assert.equal(sent[0].chat_id,owner);assert.match(sent[0].text,/Доступ открыт: Первый, Второй/);
+ const names=(await app({action:'delegateList'},ctx)).people.map(p=>p.name);
+ assert.deepEqual(names,['Тестовый исполнитель','Первый','Второй']);
+ for(const id of [id1,id2])assert.deepEqual((await app({action:'list'},{initData:{user:{id}}})).items,[]);
+ await assert.rejects(inviteDelegates(owner,'700003=А;700004=Б;700005=В;700006=Г'),/Никого не добавил/);
+ assert.equal((await app({action:'delegateList'},ctx)).people.length,3);
+});

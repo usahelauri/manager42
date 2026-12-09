@@ -1,11 +1,12 @@
 import { api } from 'sdk';
-import { OWNER, accounts } from '../lib/config.js';
+import { OWNER } from '../lib/config.js';
+import { activeAccounts } from '../lib/access.js';
 import { delegationDirectory } from '../lib/directory.js';
 import { mutate, read } from '../lib/storage.js';
 import { local, quiet, reminder, userCategories } from '../lib/core.js';
 import { kb, appButton, digest, reminderKeyboard, missedMoveLine, bold, compose, taskText } from '../lib/messages.js';
 import { reminderLine } from '../lib/reminder-voice.js';
-const releaseId='delegation-section-v28';
+const releaseId='delegation-section-v29';
 const releaseNews=[
  'В «Ближайших» дни сворачиваются, а категории теперь в компактном списке. Обучение показывает, как открыть категорию.',
  'В настройках три темы: «Светлая», «Тёмная» и жёлто-красная «Аркада».',
@@ -93,6 +94,6 @@ async function tickUser(input,user,now,people){
 export default async function(input){
  const now=Date.now();if(quiet(now))return;
  const people=OWNER?await delegationDirectory().catch(()=>[]):[];
- const results=await Promise.allSettled(accounts().map(user=>tickUser(input,user,now,people)));
+ const results=await Promise.allSettled((await activeAccounts()).map(user=>tickUser(input,user,now,people)));
  if(results.some(r=>r.status==='rejected'))console.error('One or more notification schedules failed.');
 }

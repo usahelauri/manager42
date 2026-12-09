@@ -1,13 +1,14 @@
 import { api } from 'sdk';
-import { OWNER, allowed } from '../lib/config.js';
+import { hasAccess } from '../lib/access.js';
+import { OWNER } from '../lib/config.js';
 import { infer, InputError, userCategories } from '../lib/core.js';
 import { mutate } from '../lib/storage.js';
-import { storeDelegateNames } from '../lib/directory.js';
+import { storeDelegateNames, inviteDelegates } from '../lib/directory.js';
 import { kb, appKeyboard, bold, compose, greetingTone, taskText, actionLink } from '../lib/messages.js';
 
 export default async function (msg,options={}) {
  const user=msg?.from?.id;
- if(!allowed(user)||msg.chat?.type!=='private'||msg.chat.id!==user)return;
+ if(!(await hasAccess(user))||msg.chat?.type!=='private'||msg.chat.id!==user)return;
  const send=(text,keyboard)=>{const reply_markup=appKeyboard(keyboard);return api.sendMessage({chat_id:user,text,parse_mode:'HTML',...(reply_markup?{reply_markup}:{})});};
  const say=(text,reply_markup)=>send(bold(text),reply_markup);
  if(typeof msg.text!=='string')return say('Отправьте задачу текстом.');
@@ -21,6 +22,13 @@ export default async function (msg,options={}) {
   try{
    const names=await storeDelegateNames(user,text.replace(/^\/delegate_names\s*/u,''));
    return say('Исполнители сохранены: '+names.join(', ')+'.');
+  }catch(e){if(e instanceof InputError)return say(e.message);throw e;}
+ }
+ if(!options.transcript&&/^\/delegate_invite(?:\s|$)/u.test(text)){
+  if(user!==OWNER)return say('Для подсказки отправьте /help.');
+  try{
+   const names=await inviteDelegates(user,text.replace(/^\/delegate_invite\s*/u,''));
+   return say('Доступ открыт: '+names.join(', ')+'.');
   }catch(e){if(e instanceof InputError)return say(e.message);throw e;}
  }
  if(!options.transcript&&text.startsWith('/'))return say('Для подсказки отправьте /help.');

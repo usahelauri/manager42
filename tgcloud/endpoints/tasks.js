@@ -1,5 +1,6 @@
 import { EndpointError, api } from 'sdk';
-import { OWNER, allowed } from '../lib/config.js';
+import { hasAccess } from '../lib/access.js';
+import { OWNER } from '../lib/config.js';
 import { delegationDirectory } from '../lib/directory.js';
 import { read, mutate } from '../lib/storage.js';
 import { InputError, taskFields, newTask, finishTask, removeCompleted, updateTask, pendingDraft, profileState, changePreference, userCategories } from '../lib/core.js';
@@ -8,7 +9,7 @@ import { appButton, bold, kb, when } from '../lib/messages.js';
 
 export default async function(input,ctx){
  const user=ctx?.initData?.user?.id;
- if(!allowed(user))throw new EndpointError('Доступ по приглашению.');
+ if(!(await hasAccess(user)))throw new EndpointError('Доступ по приглашению.');
  if(!input||typeof input!=='object'||Array.isArray(input)||typeof input.action!=='string')throw new EndpointError('Не удалось прочитать действие. Откройте приложение заново.');
  const now=Date.now(), legacy=user===OWNER;
  if(input?.action==='list'){

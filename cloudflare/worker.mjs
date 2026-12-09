@@ -1,6 +1,7 @@
-import {OWNER,allowed,accounts} from './config.mjs';
+import {OWNER} from './config.mjs';
 import {EndpointError,api} from './api.mjs';
 import {secureEqual,verifiedUser} from './auth.mjs';
+import {activeAccounts,hasAccess} from '../bot/lib/access.js';
 import taskEndpoint from '../bot/endpoints/tasks.js';
 import message from '../bot/handlers/message.js';
 import callback from '../bot/handlers/callback_query.js';
@@ -11,12 +12,12 @@ import {direct,voiceFile,handleVoice,launchVoice} from './voice.mjs';
 export {OlegState} from './storage.mjs';
 const json=(data,status=200)=>Response.json(data,{status,headers:{'Cache-Control':'no-store','X-Content-Type-Options':'nosniff'}});
 const error=(message,status)=>json({error:message},status);
-const note=(ctx,user,event)=>{if(event&&Number.isSafeInteger(user)&&user!==OWNER&&allowed(user))ctx.waitUntil(metric(user,{type:'event',event}).catch(()=>{}));};
+const note=(ctx,user,event)=>{if(event&&Number.isSafeInteger(user)&&user!==OWNER )ctx.waitUntil(hasAccess(user).then(ok=>ok?metric(user,{type:'event',event}):null).catch(()=>{}));};
 async function weekly(now){
  if(!reportTime(now))return;
  const week=period(now,1);
  // Read all guest totals before reserving delivery so a storage error can be retried.
- const rows=await Promise.all(accounts().filter(id=>id!==OWNER).map(id=>metric(id,{type:'read',week})));
+ const rows=await Promise.all((await activeAccounts()).filter(id=>id!==OWNER).map(id=>metric(id,{type:'read',week})));
  if(!await reserveReport(OWNER,week))return;
  try{await api.sendMessage({chat_id:OWNER,text:summary(week,rows)});}
  catch(e){
@@ -27,7 +28,7 @@ async function weekly(now){
 export default {
  async fetch(req,env,ctx){
   const path=new URL(req.url).pathname;
-  if(path==='/health')return json({service:'oleg',release:'delegation-section-v28',voiceConfigured:Boolean(env.AI),configured:Boolean(OWNER&&env.OLEG_BOT_TOKEN&&env.OLEG_WEBHOOK_SECRET)});
+  if(path==='/health')return json({service:'oleg',release:'delegation-section-v29',voiceConfigured:Boolean(env.AI),configured:Boolean(OWNER&&env.OLEG_BOT_TOKEN&&env.OLEG_WEBHOOK_SECRET)});
   if(path!=='/api/tasks'&&path!=='/telegram/webhook')return env.ASSETS.fetch(req);
   if(req.method!=='POST')return error('Метод не поддерживается.',405);
   if(!OWNER||!env.OLEG_BOT_TOKEN||!env.OLEG_WEBHOOK_SECRET)return error('Приложение ещё не подключено.',503);
@@ -43,7 +44,7 @@ export default {
   try{
    if(path==='/api/tasks'){
     const user=await verifiedUser(body?.initData,env.OLEG_BOT_TOKEN);
-    if(!allowed(user?.id))return error('Доступ по приглашению. Если окно давно открыто, откройте его заново.',403);
+    if(!(await hasAccess(user?.id)))return error('Доступ по приглашению. Если окно давно открыто, откройте его заново.',403);
     actor=user.id;
     const input=body?.input, action=input?.action;
     if(['metricsStatus','metricsNotice','metricsFeedback'].includes(action)){
@@ -58,16 +59,16 @@ export default {
    const incoming=body?.message??body?.callback_query;
    const chat=incoming?.chat??incoming?.message?.chat;
    if(chat?.type==='private'&&chat.id===incoming?.from?.id)actor=incoming.from.id;
-   if(direct(body?.message)&&actor===OWNER&&/^\/voice_launch(?:@OlegPitlaneTasksBot)?$/i.test(body.message.text??'')){
+   if(await direct(body?.message)&&actor===OWNER&&/^\/voice_launch(?:@OlegPitlaneTasksBot)?$/i.test(body.message.text??'')){
     ctx.waitUntil(launchVoice(actor,env.AI).catch(()=>console.error('Voice announcement unavailable')));
     return json({ok:true});
    }
    const replay=body?.message?.reply_to_message;
-   if(direct(body?.message)&&actor===OWNER&&replay?.from?.id===OWNER&&/^\/voice_test(?:@OlegPitlaneTasksBot)?$/i.test(body.message.text??'')&&voiceFile(replay)){
+   if(await direct(body?.message)&&actor===OWNER&&replay?.from?.id===OWNER&&/^\/voice_test(?:@OlegPitlaneTasksBot)?$/i.test(body.message.text??'')&&voiceFile(replay)){
     ctx.waitUntil(handleVoice({...replay,chat:body.message.chat,message_id:body.message.message_id},env).catch(()=>console.error('Voice test unavailable')));
     return json({ok:true});
    }
-   if(direct(body?.message)&&voiceFile(body.message)){
+   if(await direct(body?.message)&&voiceFile(body.message)){
     ctx.waitUntil(handleVoice(body.message,env).then(r=>note(ctx,actor,r==='failed'?'failed':'bot')).catch(()=>note(ctx,actor,'failed')));
     return json({ok:true});
    }
