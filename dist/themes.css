@@ -57,3 +57,32 @@ main{padding-top:27px}
 }
 :root .row.delegated-card :is(.task,.meta,.late,.done-tag){color:#141414;background:transparent}
 :root .row.delegated-card .check{background:#141414;color:#fff;border-color:#141414}
+
+/* Compact phone navigation: one row per category and collapsible day groups. */
+.near-day{display:block;padding:7px 0;border-bottom:0}
+.near-day-head{display:grid;grid-template-columns:minmax(0,1fr) auto 12px;min-height:44px;list-style:none;cursor:pointer}
+.near-day-head::-webkit-details-marker{display:none}
+.near-day-head:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
+.near-day-title{font-size:16px;font-weight:700}
+.near-day-body{padding-top:2px}
+.near-chevron,.category-arrow{width:7px;height:7px;border:solid currentColor;border-width:0 1.5px 1.5px 0;transform:rotate(45deg);color:var(--secondary)}
+.near-day[open] .near-chevron{transform:rotate(225deg)}
+#content .cats{display:grid;grid-template-columns:minmax(0,1fr);gap:4px}
+#content .cats button{display:grid;grid-template-columns:16px minmax(0,1fr) auto 10px;justify-content:initial;align-items:center;min-height:44px;gap:8px;padding:7px 10px;border-radius:10px}
+#content .cats .category-count{white-space:nowrap;opacity:1}
+.category-arrow{transform:rotate(-45deg)}
+.category-glyph{display:block;width:13px;height:10px;border:1.5px solid currentColor;border-radius:3px;opacity:.76}
+:root[data-theme=dark]:not([data-welcome]) #content .cats button{background:linear-gradient(180deg,var(--hover),var(--surface));border-radius:16px}
+:root[data-theme=dark]:not([data-welcome]) .category-glyph{border-radius:50%;width:11px;height:11px;color:#b9ccff}
+:root[data-theme=dark]:not([data-welcome]) #content .cats .selected{outline:1px solid var(--focus)}
+:root[data-theme=arcade]:not([data-welcome]) #content .cats button{border-radius:3px}
+:root[data-theme=arcade]:not([data-welcome]) .category-glyph{width:8px;height:8px;border:0;border-radius:0;background:#bdbaff;box-shadow:4px 4px #6978ff80}
+:root[data-theme=arcade]:not([data-welcome]) #content .cats .selected{border-color:var(--focus);box-shadow:inset 4px 0 var(--focus)}
+:root[data-theme=arcade]:not([data-welcome]) :is(#add,.tour-add).primary{box-shadow:0 3px 0 #7961c8}
+:root[data-theme=dark]:not([data-welcome]) :is(#add,.tour-add).primary{box-shadow:0 2px 0 #738fc3,0 0 16px #7896e442}
+main[data-view=categories]{padding-top:8px}
+:root main[data-view=categories] .hero{margin:0 0 7px;padding:4px 0 5px;min-height:0;border:0;background:none}
+main[data-view=categories] .hero .kicker{display:none}
+:root main[data-view=categories] .hero h1{font-size:clamp(28px,6.8vw,42px);margin:0 0 4px}
+:root main[data-view=categories] .hero #subtitle{margin:0 0 6px}
+main[data-view=categories] nav{padding-bottom:6px}

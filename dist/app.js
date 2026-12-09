@@ -1,6 +1,7 @@
 import {cats,themes,profileState,changePreference,userCategories,sortCategory,levels,repeats,local,taskFields,newTask,finishTask,removeCompleted,finishedLate,upcomingDays,isLate,laterTasks,updateTask,parseLocal,ruleFor,weekdayNames,scheduledDue} from './core.js?v=23';
 const $=s=>document.querySelector(s), root=$('#content'), editor=$('#editor'), form=$('#form');
 const deleteDialog=$('#deleteDialog');
+const foldedDays=new Set();
 let deleting=null;
 const tg=window.Telegram?.WebApp, demo=new URLSearchParams(location.search).get('demo')==='1'&&!tg?.initData;
 const key='secretary-demo-v1';
@@ -69,19 +70,22 @@ function list(name,items,empty){
  root.append(...items.map(d=>card(d)));
 }
 function dayBucket(label,day,extraClass=''){
- const box=mk('section','near-day'+(extraClass?' '+extraClass:''));
- const head=mk('header','near-day-head'), caption=mk('div','near-day-caption');
- const title=mk('h2',null,label);
- title.id='near-day-'+day.date;
- caption.append(title,mk('time',null,new Intl.DateTimeFormat('ru-RU',{day:'numeric',month:'long',timeZone:'UTC'}).format(new Date(day.date+'T12:00:00Z'))));
- caption.lastElementChild.dateTime=day.date;
- const counter=mk('span','near-count',String(day.items.length));
- const n=day.items.length, plural=n%100>=11&&n%100<=14?'задач':n%10===1?'задача':n%10>=2&&n%10<=4?'задачи':'задач';
- counter.setAttribute('aria-label',n+' '+plural);
- box.setAttribute('aria-labelledby',title.id);
- head.append(caption,counter);box.append(head);
- if(n)box.append(...day.items.map(d=>card(d,true)));
- else box.append(mk('p','near-empty','Нет задач'));
+ const box=mk('details','near-day'+(extraClass?' '+extraClass:''));box.dataset.day=day.date;
+ const head=mk('summary','near-day-head'), caption=mk('span','near-day-caption');
+ const title=mk('span','near-day-title',label);
+ const stamp=mk('time',null,new Intl.DateTimeFormat('ru-RU',{day:'numeric',month:'long',timeZone:'UTC'}).format(new Date(day.date+'T12:00:00Z')));
+ stamp.dateTime=day.date;caption.append(title,stamp);
+ const count=mk('span','near-count',String(day.items.length)), chevron=mk('span','near-chevron');
+ chevron.setAttribute('aria-hidden','true');
+ const n=day.items.length, noun=n%100>=11&&n%100<=14?'задач':n%10===1?'задача':n%10>=2&&n%10<=4?'задачи':'задач';
+ head.setAttribute('aria-label',label+', '+stamp.textContent+', '+n+' '+noun);
+ head.append(caption,count,chevron);box.append(head);
+ const content=mk('div','near-day-body');
+ if(n)content.append(...day.items.map(d=>card(d,true)));
+ else content.append(mk('p','near-empty','Нет задач'));
+ box.append(content);
+ box.open=!foldedDays.has(day.date);
+ box.addEventListener('toggle',()=>{if(box.isConnected){if(box.open)foldedDays.delete(day.date);else foldedDays.add(day.date);}});
  return box;
 }
 function paintAvatar(){
@@ -91,6 +95,7 @@ function paintAvatar(){
  if(portrait.getAttribute('src')!==next)portrait.src=next;
 }
 function render(){
+ root.closest('main').dataset.view=active;
  $('#delegateOpen').hidden=!state.canDelegate;
  document.documentElement.dataset.theme=state.theme??'neutral';paintAvatar();
  $('#category').replaceChildren();options('#category',state.categories??cats);
@@ -129,7 +134,10 @@ function render(){
  if(active==='categories'){
   const catsEl=mk('div','cats');
   for(const [id,caption] of Object.entries(state.categories??cats)){
-   const b=btn('',()=>{group=id;render();},group===id?'selected':'');b.setAttribute('aria-pressed',String(group===id));b.append(mk('span','category-title',caption),mk('small','category-count',run.filter(d=>d.category===id).length+' открыто'));catsEl.append(b);
+   const b=btn('',()=>{group=id;render();root.querySelector('.cats .selected')?.focus();},group===id?'selected':'');b.setAttribute('aria-pressed',String(group===id));
+   const glyph=mk('span','category-glyph');glyph.setAttribute('aria-hidden','true');
+   const arrow=mk('span','category-arrow');arrow.setAttribute('aria-hidden','true');
+   b.append(glyph,mk('span','category-title',caption),mk('small','category-count',run.filter(d=>d.category===id).length+' открыто'),arrow);catsEl.append(b);
   }
   root.append(catsEl);
   if(group){
