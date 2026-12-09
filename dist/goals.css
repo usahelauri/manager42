@@ -1,0 +1,16 @@
+.category-goal{display:grid;gap:12px;margin:14px 0;padding:14px;border:1px solid var(--line);border-radius:14px;background:var(--surface);min-width:0}
+.goal-head,.goal-actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.goal-head{justify-content:space-between}
+.category-goal h3,.category-goal p,.goal-form p,.goal-form h2,.goal-values,.goal-values dd{margin:0}
+.goal-head h3{font-size:.875rem}
+.goal-secondary{color:var(--secondary);font-size:.875rem}
+.goal-title,.goal-values dd{overflow-wrap:anywhere}
+.goal-values,.goal-fields{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.goal-values dd{font-weight:650}
+.category-goal progress{width:100%;height:.65rem;accent-color:var(--action)}
+.goal-dialog{max-height:90dvh;overflow:auto}
+.goal-form{display:grid;gap:13px}
+.goal-form label,.goal-form input{min-width:0;width:100%}
+.goal-form .error:empty{display:none}
+.goal-form .minor,.goal-form .primary,.category-goal .minor{min-height:44px}
+@media(max-width:350px){.goal-fields{grid-template-columns:1fr}}

@@ -409,3 +409,47 @@ test('private owner adds two named invitees without sending messages to them; gu
  await assert.rejects(inviteDelegates(owner,'700003=А;700004=Б;700005=В;700006=Г'),/Никого не добавил/);
  assert.equal((await app({action:'delegateList'},ctx)).people.length,3);
 });
+test('measurable category goals keep stable ownership, handle decrease and appear once in the 21:30 message',async()=>{
+ reset();
+ const {goalProgress}=await import('../tgcloud/lib/core.js');
+ const guest=271828, guestCtx={initData:{user:{id:guest}}}, old=Date.now;
+ try{
+  Date.now=()=>parseLocal('2026-12-09T20:00');
+  for(const [id,title] of [[owner,'Тест задачи владельца'],[guest,'Тест задачи гостя']]){
+   const c=id===owner?ctx:guestCtx;
+   await app({action:'create',nonce:'enable-goal-case-'+id,task:{title,category:'personal',priority:'green',repeat:'none',due:''}},c);
+  }
+  const input={action:'saveGoal',category:'personal',version:null,title:'Сократить время <подачи>',unit:'мин',start:'25',current:'20,0',target:'15'};
+  await assert.rejects(app({...input,category:'unknown'},ctx),/не найдена/);
+  await assert.rejects(app({...input,current:''},ctx),/Укажите число/);
+  await assert.rejects(app({...input,target:'25'},ctx),/должны отличаться/);
+  await assert.rejects(app({...input,category:'constructor'},ctx),/не найдена/);
+  let profile=await app(input,ctx);
+  let goal=profile.goals.personal;
+  assert.deepEqual(goalProgress(goal),{percent:50,reached:false});
+  assert.equal(profile.items.length,1);
+  assert.deepEqual((await app({action:'list'},guestCtx)).goals,{});
+  profile=await app({action:'saveCategory',id:'personal',name:'Мои дела'},ctx);
+  assert.equal(profile.goals.personal.version,goal.version);
+  await app({...input,title:'Прочитать книги',unit:'шт.',start:'0',current:'3',target:'2'},guestCtx);
+  assert.deepEqual(goalProgress((await app({action:'list'},guestCtx)).goals.personal),{percent:100,reached:true});
+  await assert.rejects(app(input,ctx),/Цель уже изменилась/);
+  Date.now=()=>parseLocal('2026-12-09T21:29');
+  await tick({});assert.equal(sent.length,0);
+  Date.now=()=>parseLocal('2026-12-09T21:30');
+  await tick({});await tick({});
+  assert.equal(sent.length,2);
+  assert.match(sent.find(x=>x.chat_id===owner).text,/Мои дела.*Сократить время &lt;подачи&gt;/);
+  assert.match(sent.find(x=>x.chat_id===owner).text,/Было 25 → сейчас 20 → цель 15 мин · 50%/);
+  assert.doesNotMatch(sent.find(x=>x.chat_id===owner).text,/Прочитать книги/);
+  assert.match(sent.find(x=>x.chat_id===guest).text,/Прочитать книги/);
+  assert.doesNotMatch(sent.find(x=>x.chat_id===guest).text,/Сократить/);
+  for(const msg of sent)assert.match(msg.reply_markup.inline_keyboard[0][0].url,/startapp=plan$/);
+  profile=await app({...input,version:goal.version,current:'14'},ctx);
+  goal=profile.goals.personal;
+  assert.equal(goalProgress(goal).reached,true);
+  await app({action:'deleteGoal',category:'personal',version:goal.version},ctx);
+  assert.deepEqual((await app({action:'list'},ctx)).goals,{});
+  assert.equal((await app({action:'list'},ctx)).items.length,1);
+ }finally{Date.now=old;}
+});

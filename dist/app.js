@@ -1,5 +1,6 @@
+import {goalCard} from './goals.js?v=33';
 import {openOwnerSpaces} from './calories.js?v=31';
-import {cats,themes,profileState,changePreference,userCategories,sortCategory,levels,repeats,local,taskFields,newTask,finishTask,removeCompleted,finishedLate,upcomingDays,isLate,laterTasks,updateTask,parseLocal,ruleFor,weekdayNames,scheduledDue} from './core.js?v=23';
+import {cats,themes,profileState,changePreference,userCategories,sortCategory,levels,repeats,local,taskFields,newTask,finishTask,removeCompleted,finishedLate,upcomingDays,isLate,laterTasks,updateTask,parseLocal,ruleFor,weekdayNames,scheduledDue} from './core.js?v=33';
 const $=s=>document.querySelector(s), root=$('#content'), editor=$('#editor'), form=$('#form');
 const deleteDialog=$('#deleteDialog');
 const foldedDays=new Set();
@@ -157,6 +158,12 @@ function render(){
   root.append(catsEl);
   if(group){
    root.append(mk('h2',null,(state.categories??cats)[group]),btn('＋ Добавить в категорию',()=>openForm(null,group),'minor'));
+   const category=group;
+   root.append(goalCard(category,(state.categories??cats)[category],state.goals?.[category],async input=>{
+    if(loading)throw Error('Дождитесь сохранения предыдущего изменения.');
+    loading=true;
+    try{state=await call(input);render();}finally{loading=false;}
+   }));
    const wrap=mk('label','category-sort','Сортировать');
    const select=mk('select');select.setAttribute('aria-label','Сортировка задач в категории');
    for(const [value,title] of [['deadline','По дедлайну'],['priority','По важности']]){

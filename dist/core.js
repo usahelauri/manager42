@@ -14,11 +14,46 @@ export function setCategory(d,id,value,legacy=true){
  d.categories??={};
  d.categories[id??('custom-'+crypto.randomUUID())]=name;
 }
+const goalNumber=(value,label)=>{
+ const text=(typeof value==='number'||typeof value==='string')?String(value).trim():'';
+ if(!/^-?\d{1,9}(?:[.,]\d{1,3})?$/u.test(text))throw new InputError('Укажите число в поле «'+label+'» (до трёх знаков после запятой).');
+ const number=Number(text.replace(',','.'));
+ return number===0?0:number;
+};
+const goalLabel=(value,max,label,required=true)=>{
+ const text=typeof value==='string'?value.trim().replace(/\s+/gu,' '):'';
+ if((required&&!/[\p{L}\p{N}]/u.test(text))||text.length>max||/[\u0000-\u001f\u007f\u202a-\u202e\u2066-\u2069]/u.test(text))
+  throw new InputError('Проверьте поле «'+label+'» (до '+max+' знаков).');
+ return text;
+};
+export function categoryGoals(d,legacy=true){
+ return Object.fromEntries(Object.keys(userCategories(d,legacy)).filter(id=>Object.hasOwn(d?.goals??{},id)).map(id=>[id,d.goals[id]]));
+}
+export function goalProgress(g){
+ const ratio=(g.current-g.start)/(g.target-g.start);
+ return {percent:ratio>=1?100:Math.max(0,Math.floor(ratio*100+1e-8)),reached:ratio>=1};
+}
+export function goalValue(value,unit){
+ const shown=new Intl.NumberFormat('ru-RU',{maximumFractionDigits:3}).format(value);
+ return shown+(unit==='%'?'%':unit?' '+unit:'');
+}
+function changeGoal(d,input,legacy){
+ const id=input.category;
+ if(!choice(userCategories(d,legacy),id))throw new InputError('Категория не найдена.');
+ const goals=d.goals??={};
+ const current=Object.hasOwn(goals,id)?goals[id]:null;
+ if(input.version!==(current?.version??null))throw new InputError('Цель уже изменилась. Откройте её заново.');
+ if(input.action==='deleteGoal'){if(current)delete goals[id];return;}
+ const start=goalNumber(input.start,'Было'), target=goalNumber(input.target,'Цель'), result=goalNumber(input.current,'Сейчас');
+ if(start===target)throw new InputError('Исходное значение и цель должны отличаться.');
+ goals[id]={title:goalLabel(input.title,80,'Название'),unit:goalLabel(input.unit,16,'Единица',false),start,target,current:result,version:crypto.randomUUID()};
+}
 export function profileState(d,now,legacy=true){
- return {items:d.items,now,categories:userCategories(d,legacy),theme:Object.hasOwn(themes,d.theme)?d.theme:'neutral',categorySort:d.categorySort??'deadline',tutorialDone:d.tutorialVersion===2};
+ return {items:d.items,now,categories:userCategories(d,legacy),goals:categoryGoals(d,legacy),theme:Object.hasOwn(themes,d.theme)?d.theme:'neutral',categorySort:d.categorySort??'deadline',tutorialDone:d.tutorialVersion===2};
 }
 export function changePreference(d,input,legacy=true){
  if(input.action==='saveCategory')setCategory(d,input.id,input.name,legacy);
+ else if(input.action==='saveGoal'||input.action==='deleteGoal')changeGoal(d,input,legacy);
  else if(input.action==='setTheme'){
   if(!choice(themes,input.theme))throw new InputError('Неизвестная тема.');
   d.theme=input.theme;
