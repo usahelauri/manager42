@@ -1,6 +1,6 @@
 export const cats={personal:'Личное',shots:'Шотские задачи',market:'Маркетные задачи',steel:'Столярные задачи',design:'Дизайн'};
 export const simpleCats={personal:'Личное',work:'Работа',leisure:'Досуг'};
-export const themes={neutral:'Нейтральная',race:'Скорость',wall:'Финансы',mafia:'Сицилия'};
+export const themes={neutral:'Светлая',dark:'Тёмная',arcade:'Аркада'};
 export const userCategories=(d,legacy=true)=>({...legacy?cats:simpleCats,...d?.categories});
 export class InputError extends Error {}
 const normalized=x=>x.toLowerCase().replace(/ё/gu,'е');
@@ -15,7 +15,7 @@ export function setCategory(d,id,value,legacy=true){
  d.categories[id??('custom-'+crypto.randomUUID())]=name;
 }
 export function profileState(d,now,legacy=true){
- return {items:d.items,now,categories:userCategories(d,legacy),theme:d.theme??'neutral',categorySort:d.categorySort??'deadline',tutorialDone:d.tutorialVersion===2};
+ return {items:d.items,now,categories:userCategories(d,legacy),theme:Object.hasOwn(themes,d.theme)?d.theme:'neutral',categorySort:d.categorySort??'deadline',tutorialDone:d.tutorialVersion===2};
 }
 export function changePreference(d,input,legacy=true){
  if(input.action==='saveCategory')setCategory(d,input.id,input.name,legacy);

@@ -3,9 +3,9 @@
 <meta name="color-scheme" content="light dark"><meta name="theme-color" content="#ffffff">
 <title>Олег · Задачи</title>
 <link rel="stylesheet" href="./style.css">
-<link rel="stylesheet" href="./race.css">
-<link rel="stylesheet" href="./profiles.css">
-<link rel="stylesheet" href="./controls.css?v=22">
+<link rel="stylesheet" href="./profiles.css?v=23">
+<link rel="stylesheet" href="./controls.css?v=23">
+<link rel="stylesheet" href="./themes.css?v=23">
 <script defer src="https://telegram.org/js/telegram-web-app.js"></script>
 </head><body>
 <div class="shell">
@@ -21,7 +21,7 @@
 <button id="delegateOpen" type="button" class="minor" hidden>Моё делегирование</button>
 </main>
 <footer><button id="add" class="primary" aria-label="Новая задача">
-<span class="add-plus" aria-hidden="true">+</span><span class="add-label">Новая задача</span><span class="add-motif" aria-hidden="true"><svg viewBox="0 0 54 28" class="stock-motion" focusable="false"><path d="M1 22h52M1 14h52M1 6h52" class="plot-grid"/><path d="m3 22 10-7 9 2 11-10 8 3 10-7m0 0h-7m7 0v7" class="plot-line"/></svg></span></button></footer>
+<span class="add-plus" aria-hidden="true">+</span><span class="add-label">Новая задача</span><span class="add-motif" aria-hidden="true"></span></button></footer>
 </div>
 <dialog id="editor" aria-labelledby="editorTitle"><form id="form"><header><h2 id="editorTitle">Новая задача</h2><button class="close" type="button" aria-label="Закрыть">×</button></header>
 <p id="moveTaskName" hidden></p>
@@ -72,5 +72,5 @@
 <label>Что улучшить в первую очередь?<select id="pulseTopic" required><option value="">Выберите вариант</option><option value="easy">Всё устраивает</option><option value="speed">Скорость</option><option value="reminders">Напоминания</option><option value="navigation">Разделы и кнопки</option><option value="other">Другое</option></select></label>
 <p id="pulseError" class="error" role="alert"></p><button class="primary" type="submit" id="pulseSend">Отправить отзыв</button>
 </form></dialog>
-<script type="module" src="./app.js?v=22"></script>
+<script type="module" src="./app.js?v=23"></script>
 </body></html>

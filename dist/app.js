@@ -1,4 +1,4 @@
-import {cats,themes,profileState,changePreference,userCategories,sortCategory,levels,repeats,local,taskFields,newTask,finishTask,removeCompleted,finishedLate,upcomingDays,isLate,laterTasks,updateTask,parseLocal,ruleFor,weekdayNames,scheduledDue} from './core.js';
+import {cats,themes,profileState,changePreference,userCategories,sortCategory,levels,repeats,local,taskFields,newTask,finishTask,removeCompleted,finishedLate,upcomingDays,isLate,laterTasks,updateTask,parseLocal,ruleFor,weekdayNames,scheduledDue} from './core.js?v=23';
 const $=s=>document.querySelector(s), root=$('#content'), editor=$('#editor'), form=$('#form');
 const deleteDialog=$('#deleteDialog');
 let deleting=null;
@@ -86,8 +86,7 @@ function dayBucket(label,day,extraClass=''){
 }
 function paintAvatar(){
  const root=document.documentElement;
- const mode=root.hasAttribute('data-welcome')?'neutral':root.dataset.theme;
- const next='./assets/oleg-'+(Object.hasOwn(themes,mode)?mode:'neutral')+'.webp';
+ const next='./assets/oleg-neutral.webp';
  const portrait=$('#avatar');
  if(portrait.getAttribute('src')!==next)portrait.src=next;
 }

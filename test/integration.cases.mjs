@@ -152,7 +152,7 @@ test('allowlisted accounts do not share tasks, drafts, categories, theme, onboar
   assert.match(cat,/^custom-/u);
   await create(guestCtx,'private-guest-1','Личное гостя',cat);
   await app({action:'saveCategory',id:cat,name:'Мои проекты'},guestCtx);
-  await app({action:'setTheme',theme:'mafia'},guestCtx);
+  await app({action:'setTheme',theme:'dark'},guestCtx);
   await app({action:'finishTutorial'},guestCtx);
   await message({chat:guestChat,from:{id:guest},message_id:7,text:'Мои проекты, проверить заявку'});
   assert.match(sent.at(-1).text,/Категория: Мои проекты/);
@@ -160,7 +160,7 @@ test('allowlisted accounts do not share tasks, drafts, categories, theme, onboar
   await callback({id:'cb2',from:{id:guest},message:{chat:guestChat,message_id:7},data:'confirm:7'});
   const g=await app({action:'list'},guestCtx), o=await app({action:'list'},ctx);
   assert.deepEqual(g.items.map(t=>[t.title,t.category]),[['Личное гостя',cat],['проверить заявку',cat]]);
-  assert.equal(g.categories[cat],'Мои проекты');assert.equal(g.theme,'mafia');assert.equal(g.tutorialDone,true);
+  assert.equal(g.categories[cat],'Мои проекты');assert.equal(g.theme,'dark');assert.equal(g.tutorialDone,true);
   assert.deepEqual(o.items.map(t=>t.title),['Личное владельца']);
   assert.equal(o.categories[cat],undefined);assert.equal(o.theme,'neutral');assert.equal(o.tutorialDone,false);
   await tick({});
@@ -395,4 +395,15 @@ test('delegation protects private tasks, supports recurring assignments, and rep
   assert.equal(after.items.find(x=>x.id===t.id).due,parseLocal('2026-12-11T13:00'));
   assert.equal(after.items.some(x=>x.delegated&&x.done),true);
  }finally{Date.now=old;}
+});
+test('only the three new themes are offered; retired preferences fall back without touching tasks',async()=>{
+ reset();
+ const {themes,profileState}=await import('../tgcloud/lib/core.js');
+ assert.deepEqual(Object.values(themes),['Светлая','Тёмная','Аркада']);
+ for(const theme of ['race','wall','mafia',null,'unknown'])assert.equal(profileState({items:[],theme},Date.now()).theme,'neutral');
+ for(const theme of ['neutral','dark','arcade']) {
+  await app({action:'setTheme',theme},ctx);
+  assert.equal((await app({action:'list'},ctx)).theme,theme);
+ }
+ await assert.rejects(app({action:'setTheme',theme:'race'},ctx),/Неизвестная тема/);
 });
