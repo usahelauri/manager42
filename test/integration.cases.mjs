@@ -275,49 +275,27 @@ test('both reported deadlines become identical voice or text drafts without auto
   assert.equal((await app({action:'list'},ctx)).items.length,0);
  }finally{Date.now=old;}
 });
-test('reschedule from an overdue reminder keeps missed history and starts a fresh cycle',async()=>{
+test('reminders have no quick reschedule, old buttons cannot move tasks, ordinary editing keeps missed history',async()=>{
  reset();const old=Date.now;
  try{
   Date.now=()=>parseLocal('2026-12-08T10:00');
-  let p=await app({action:'create',nonce:'resched-overdue-001',task:{title:'Сверить заявки',category:'personal',priority:'green',repeat:'weekly',due:'2026-12-08T15:00'}},ctx);
-  const t=p.items[0];
+  const task={title:'Сверить заявки',category:'personal',priority:'green',repeat:'none',due:'2026-12-08T15:00'};
+  const d=await app({action:'create',nonce:'resched-overdue-001',task},ctx);
+  const t=d.items[0];
   Date.now=()=>parseLocal('2026-12-08T15:00');await tick({});
   assert.equal(sent.length,1);
-  assert.deepEqual(sent[0].reply_markup.inline_keyboard[1],[
-   {text:'На завтра',callback_data:'move:'+t.id+':'+t.occ},
-   {text:'Выбрать дату',url:'https://t.me/fake_secretary_bot/tasks?startapp=move_'+t.id+'_'+t.occ}
-  ]);
-  await click('move:'+t.id+':'+t.occ);await click('move:'+t.id+':'+t.occ);
-  assert.equal(sent.length,2);
-  assert.match(sent[1].text,/Предыдущий срок сорван/);
-  p=await app({action:'list'},ctx);const shifted=p.items[0];
-  assert.equal(shifted.due,parseLocal('2026-12-09T15:00'));
-  assert.equal(shifted.lastMissedDue,t.due);
-  assert.equal(shifted.occ,t.occ+1);
-  await click('done:'+t.id+':'+t.occ);
-  Date.now=()=>parseLocal('2026-12-08T16:00');await tick({});assert.equal(sent.length,2);
+  assert.deepEqual(sent[0].reply_markup.inline_keyboard.map(row=>row.map(button=>button.text)),[['✓ Выполнено'],['Открыть задачи']]);
+  await click('move:'+t.id+':'+t.occ);
+  assert.equal((await app({action:'list'},ctx)).items[0].due,t.due);
+  assert.deepEqual(edited.at(-1).reply_markup.inline_keyboard.map(row=>row.map(button=>button.text)),[['✓ Выполнено'],['Открыть задачи']]);
+  const ids={id:t.id,occ:t.occ,rev:t.rev};
+  await assert.rejects(app({action:'reschedule',...ids,due:'2026-12-09T15:00'},ctx),/измените срок в карточке/);
+  const changed=await app({action:'edit',...ids,task:{...task,due:'2026-12-09T15:00'}},ctx);
+  const shifted=changed.items[0];assert.equal(shifted.due,parseLocal('2026-12-09T15:00'));assert.equal(shifted.lastMissedDue,t.due);
+  await assert.rejects(app({action:'edit',...ids,task},ctx),/изменилась/);
   Date.now=()=>parseLocal('2026-12-09T14:00');await tick({});
-  assert.equal(sent.length,3);assert.match(sent[2].text,/Напоминание · за час/);assert.match(sent[2].text,/Предыдущий срок сорван/);assert.doesNotMatch(sent[2].text,/Дедлайн просрочен/);
-  const done=await app({action:'done',id:shifted.id,occ:shifted.occ},ctx);
-  assert.equal(done.items.find(x=>x.done).lastMissedDue,t.due);
-  assert.equal(done.items.find(x=>!x.done).lastMissedDue,undefined);
- } finally {Date.now=old;}
-});
-test('chosen reschedule date validates future, refuses a stale link, and leaves early moves unmarked',async()=>{
- reset();const old=Date.now;
- try{
-  Date.now=()=>parseLocal('2026-12-08T10:00');
-  let p=await app({action:'create',nonce:'resched-future-001',task:{title:'График',category:'personal',priority:'red',repeat:'none',due:'2026-12-08T15:00'}},ctx);
-  const t=p.items[0];
-  const req={action:'reschedule',id:t.id,occ:t.occ,rev:t.rev};
-  await assert.rejects(app({...req,due:'2026-12-08T09:00'},ctx),/будущие дату/);
-  p=await app({...req,due:'2026-12-09T13:00'},ctx);
-  assert.equal(p.items[0].due,parseLocal('2026-12-09T13:00'));
-  assert.equal(p.items[0].lastMissedDue,undefined);
-  await assert.rejects(app({...req,due:'2026-12-10T13:00'},ctx),/изменилась/);
-  Date.now=()=>parseLocal('2026-12-09T12:00');await tick({});
-  assert.equal(sent.length,1);assert.doesNotMatch(sent[0].text,/Предыдущий срок сорван/);
- } finally {Date.now=old;}
+  assert.match(sent.at(-1).text,/Предыдущий срок сорван/);
+ }finally{Date.now=old;}
 });
 test('draft edit deep link is private, prefilled and saves the corrected task exactly once',async()=>{
  reset();const old=Date.now;
@@ -337,7 +315,7 @@ test('draft edit deep link is private, prefilled and saves the corrected task ex
   await assert.rejects(app({action:'getDraft',id},ctx),/черновик уже закрыт/);
  } finally {Date.now=old;}
 });
-test('weekly rule survives a one-off move; update is bundled once with morning digest',async()=>{
+test('weekly rule survives an edit; update is bundled once with morning digest',async()=>{
  reset();const old=Date.now;
  try{
   Date.now=()=>parseLocal('2026-12-11T08:55');
@@ -347,13 +325,9 @@ test('weekly rule survives a one-off move; update is bundled once with morning d
   assert.equal(sent.length,1);assert.match(sent[0].text,/План на 11\.12/);assert.match(sent[0].text,/Что нового/);
   Date.now=()=>parseLocal('2026-12-11T21:00');await tick({daily:'evening'});
   assert.doesNotMatch(sent.at(-1).text,/Что нового/);
-  d=await app({action:'reschedule',id:t.id,occ:t.occ,rev:t.rev,due:'2026-12-12T20:00'},ctx);
-  t=d.items.find(x=>x.id===t.id);
   d=await app({action:'edit',id:t.id,occ:t.occ,rev:t.rev,task:{title:'Проверить склад и лёд',category:'personal',priority:'green',repeat:'weekly',rule:{time:'22:00',weekday:5}}},ctx);
-  t=d.items.find(x=>x.id===t.id);assert.equal(t.due,parseLocal('2026-12-12T20:00'));
-  Date.now=()=>parseLocal('2026-12-12T09:00');await tick({daily:'morning'});
-  assert.doesNotMatch(sent.at(-1).text,/Что нового/);
-  Date.now=()=>parseLocal('2026-12-12T19:58');
+  t=d.items.find(x=>x.id===t.id);assert.equal(t.due,parseLocal('2026-12-11T22:00'));
+  Date.now=()=>parseLocal('2026-12-11T21:58');
   d=await app({action:'done',id:t.id,occ:t.occ},ctx);
   assert.equal(d.items.find(x=>x.id===t.id).due,parseLocal('2026-12-18T22:00'));
  }finally{Date.now=old;}

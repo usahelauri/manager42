@@ -1,7 +1,7 @@
 import { EndpointError, api } from 'sdk';
 import { OWNER, allowed, delegates } from '../lib/config.js';
 import { read, mutate } from '../lib/storage.js';
-import { InputError, taskFields, newTask, finishTask, removeCompleted, updateTask, parseLocal, pendingDraft, profileState, changePreference, userCategories } from '../lib/core.js';
+import { InputError, taskFields, newTask, finishTask, removeCompleted, updateTask, pendingDraft, profileState, changePreference, userCategories } from '../lib/core.js';
 
 import { appButton, bold, kb, when } from '../lib/messages.js';
 
@@ -74,10 +74,7 @@ export default async function(input,ctx){
     if(!item||item.done||item.occ!==input.occ||item.rev!==input.rev)throw new InputError('Задача изменилась. Откройте её заново.');
     updateTask(item,f,now);
   } else if(input.action==='reschedule'){
-   if(!item||item.done||item.occ!==input.occ||item.rev!==input.rev)throw new InputError('Задача изменилась. Откройте её заново.');
-   const due=parseLocal(input.due);
-   if(!due||due<=now)throw new InputError('Выберите будущие дату и время.');
-   updateTask(item,{due},now);
+   throw new InputError('Откройте задачу и измените срок в карточке.');
   } else if(input.action==='done'){
    if(!finishTask(d.items,id,input.occ,now))throw new InputError('Эта отметка уже не актуальна.');
   } else if(input.action==='deleteCompleted'){

@@ -1,4 +1,4 @@
-import { cats, levels, repeats, local, isLate, today, quickMoveDue, ruleFor, weekdayNames } from './core.js';
+import { cats, levels, repeats, local, isLate, today, ruleFor, weekdayNames } from './core.js';
 import { appLink } from './config.js';
 export const kb=(...rows)=>({inline_keyboard:rows});
 export const appButton=(plan=false)=>{
@@ -31,13 +31,7 @@ export const actionLink=(text,route)=>{
  const url=appLink(route);
  return url?{text,url}:null;
 };
-export function reminderKeyboard(t,now){
- const due=quickMoveDue(t,now);
- const picker=actionLink('Выбрать дату','move_'+t.id+'_'+t.occ);
- const rows=[[doneKey(t)]];
- if(due&&!t.delegated)rows.push([{text:local(t.due).slice(0,10)<=local(now).slice(0,10)?'На завтра':'+1 день',callback_data:'move:'+t.id+':'+t.occ},...(picker?[picker]:[])]);
- return appKeyboard(kb(...rows));
-}
+export const reminderKeyboard=t=>appKeyboard(kb([doneKey(t)]));
 export const missedMoveLine=t=>'Предыдущий срок сорван. Новый дедлайн: '+when(t.due)+'. Второй раз не тяните.';
 export function digest(data,now,maxRows=12){
  const order=(x,y)=>x.due-y.due;

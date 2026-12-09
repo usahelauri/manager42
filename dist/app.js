@@ -502,9 +502,7 @@ async function openStartRoute(route){
  const moving=/^move_(\d{1,16})_(\d{1,16})$/.exec(route??'');
  const draft=/^draft_(\d{1,16})$/.exec(route??'');
  if(moving){
-  const task=state.items.find(t=>t.id===moving[1]&&!t.done&&t.occ===Number(moving[2]));
-  if(!task)return notice('Этот срок уже изменился. Откройте задачу из списка.','error');
-  openForm(task,null,'move');
+  notice('Быстрый перенос отключён. Чтобы изменить срок, откройте нужную задачу из списка.');
  }else if(draft){
   try{const r=await call({action:'getDraft',id:draft[1]});openForm(r.draft,null,'draft',draft[1]);}
   catch(e){notice(e.message,'error');}
