@@ -15,7 +15,7 @@ test('bot drafts require confirmation, repeat callback does not duplicate, app e
  reset();
  await message({chat,from:{id:owner},message_id:7,text:'Маркетные, важно, обновить прайс'});
  assert.equal((await app({action:'list'},ctx)).items.length,0);
- assert.match(sent[0].text,/Паникёры/);
+ assert.match(sent[0].text,/Важная/);
  await click('confirm:7');await click('confirm:7');
  let d=await app({action:'list'},ctx);
  assert.equal(d.items.length,1);
@@ -38,7 +38,7 @@ test('scheduler sends morning once, suppresses night alerts, weekly occurrence a
   Date.now=()=>parseLocal('2026-12-09T09:00');await tick({daily:'morning'});await tick({});
   assert.equal(sent.length,1);assert.match(sent[0].text,/Просрочено/);assert.match(sent[0].text,/На сегодня/);
   Date.now=()=>parseLocal('2026-12-09T09:15');await tick({});await tick({});
-  assert.equal(sent.length,2);assert.match(sent[1].text,/КОСМОДЕМЬЯНЕЦ/);
+  assert.equal(sent.length,2);assert.match(sent[1].text,/ПРОСРОЧКА/);
   await click('done:'+t.id+':'+t.occ);
   Date.now=()=>parseLocal('2026-12-09T10:15');await tick({});
   assert.equal(sent.length,2);
@@ -126,7 +126,7 @@ test('private scheduled reminders escalate by priority and rotate after the dead
   assert.ok(sent.slice(before).every(m=>!m.text.includes(items[0].title)));
   for(const t of items.slice(1)){
    const m=sent.slice(before).find(m=>m.text.includes(t.title));
-   assert.match(m.text,/КОСМОДЕМЬЯНЕЦ/);
+   assert.match(m.text,/ПРОСРОЧКА/);
    assert.notEqual(lastLine(m),prior.get(t.id));
   }
  }finally{Date.now=old;}
@@ -356,5 +356,43 @@ test('weekly rule survives a one-off move; update is bundled once with morning d
   Date.now=()=>parseLocal('2026-12-12T19:58');
   d=await app({action:'done',id:t.id,occ:t.occ},ctx);
   assert.equal(d.items.find(x=>x.id===t.id).due,parseLocal('2026-12-18T22:00'));
+ }finally{Date.now=old;}
+});
+test('delegation protects private tasks, supports recurring assignments, and reports late/completed once',async()=>{
+ reset();
+ const {namedDelegates}=await import('../tgcloud/lib/delegates.js');
+ assert.deepEqual(namedDelegates([1,10028,30028,54321],1,'{"0028":"Неоднозначно","4321":"Имя","9999":"Не приглашён"}'),[{id:54321,name:'Имя'}]);
+ const guest=271828, guestCtx={initData:{user:{id:guest}}}, old=Date.now;
+ try{
+  Date.now=()=>parseLocal('2026-12-10T12:00');
+  const personal={title:'Не показывать владельцу',category:'work',priority:'yellow',repeat:'none',due:'2026-12-10T19:00'};
+  await app({action:'create',nonce:'personal-task-001',task:personal},guestCtx);
+  const delegate={action:'delegateCreate',assignee:guest,nonce:'delegate-unique-001',task:{title:'Проверить поставку',repeat:'daily',rule:{time:'13:00'}}};
+  assert.equal((await app({action:'list'},guestCtx)).canDelegate,false);
+  await assert.rejects(app({action:'delegateList'},guestCtx),/только владельцу/);
+  await assert.rejects(app(delegate,guestCtx),/только владельцу/);
+  await assert.rejects(app({...delegate,assignee:999999},ctx),/подключённого исполнителя/);
+  assert.equal((await app(delegate,ctx)).notified,true);
+  assert.equal((await app(delegate,ctx)).duplicate,true);
+  assert.equal(sent.filter(m=>m.chat_id===guest&&m.text.includes('Новое поручение')).length,1);
+  const guestState=await app({action:'list'},guestCtx);
+  const t=guestState.items.find(x=>x.delegated);
+  assert.equal(guestState.items.filter(x=>x.delegated).length,1);
+  assert.equal(t.due,parseLocal('2026-12-10T13:00'));
+  const directory=await app({action:'delegateList'},ctx);
+  assert.deepEqual(directory.items.map(row=>row.title),['Проверить поставку']);
+  assert.equal(directory.items[0].name,'Тестовый исполнитель');
+  assert.equal((await app({action:'list'},ctx)).items.length,0);
+  await assert.rejects(app({action:'reschedule',id:t.id,occ:t.occ,rev:t.rev,due:'2026-12-10T18:00'},guestCtx),/владелец/);
+  Date.now=()=>parseLocal('2026-12-10T13:01');
+  await tick({});await tick({});
+  assert.equal(sent.filter(m=>m.chat_id===owner&&m.text.includes('Поручение · Просрочка')).length,1);
+  await app({action:'done',id:t.id,occ:t.occ},guestCtx);
+  await tick({});await tick({});
+  assert.equal(sent.filter(m=>m.chat_id===owner&&m.text.includes('Поручение выполнено')).length,1);
+  assert.equal(sent.filter(m=>m.chat_id===owner&&m.text.includes('Поручение · Просрочка')).length,1);
+  const after=await app({action:'list'},guestCtx);
+  assert.equal(after.items.find(x=>x.id===t.id).due,parseLocal('2026-12-11T13:00'));
+  assert.equal(after.items.some(x=>x.delegated&&x.done),true);
  }finally{Date.now=old;}
 });

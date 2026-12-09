@@ -20,6 +20,7 @@ const italic=s=>'<i>'+html(s)+'</i>';
 export const greetingTone='Церемониться с вами не буду. К вашим задачам отношусь так, будто от них зависят наши жизни. Того же требую и от вас.';
 export const when=(n)=>{if(!n)return 'Назначить дедлайн';const [d,t]=local(n).split('T');return d.split('-').reverse().join('.')+' в '+t;};
 export const taskText=(f,categories=cats)=>{
+ if(f.delegated)return 'Поручение: '+f.title+'\nСрок: '+when(f.due);
  const rule=ruleFor(f);
  const cadence=rule?[repeats[f.repeat],f.repeat==='weekly'?weekdayNames[rule.weekday]:f.repeat==='monthly'?rule.monthDay+'-е число':null,'до '+rule.time].filter(Boolean).join(' · '):null;
  return ['Задача: '+f.title,'Категория: '+(categories[f.category]??'Личное'),'Важность: '+levels[f.priority],(rule?'Ближайший срок: ':'Срок: ')+when(f.due),...(cadence?['Повтор: '+cadence]:[])].join('\n');
@@ -34,7 +35,7 @@ export function reminderKeyboard(t,now){
  const due=quickMoveDue(t,now);
  const picker=actionLink('Выбрать дату','move_'+t.id+'_'+t.occ);
  const rows=[[doneKey(t)]];
- if(due)rows.push([{text:local(t.due).slice(0,10)<=local(now).slice(0,10)?'На завтра':'+1 день',callback_data:'move:'+t.id+':'+t.occ},...(picker?[picker]:[])]);
+ if(due&&!t.delegated)rows.push([{text:local(t.due).slice(0,10)<=local(now).slice(0,10)?'На завтра':'+1 день',callback_data:'move:'+t.id+':'+t.occ},...(picker?[picker]:[])]);
  return appKeyboard(kb(...rows));
 }
 export const missedMoveLine=t=>'Предыдущий срок сорван. Новый дедлайн: '+when(t.due)+'. Второй раз не тяните.';
@@ -44,7 +45,7 @@ export function digest(data,now,maxRows=12){
  const current=data.items.filter(t=>today(t,now)).sort(order);
  const missing=data.items.filter(t=>!t.done&&!t.due).sort((a,b)=>a.created-b.created);
  const section=(title,rows,withTime)=>{
-  const bullets=rows.slice(0,maxRows).map(t=>'• '+(withTime?local(t.due).slice(11)+' ':'')+short(simple(t.title),90));
+  const bullets=rows.slice(0,maxRows).map(t=>'• '+(withTime?local(t.due).slice(11)+' ':'')+(t.delegated?'Поручение: ':'')+short(simple(t.title),90));
   const tail=rows.length>maxRows?'Ещё '+(rows.length-maxRows)+' в мини-приложении.':null;
   return [bold(title+' · '+rows.length),bullets.length?italic(bullets.join('\n')):bold('Нет задач.'),tail&&bold(tail)].filter(Boolean).join('\n\n');
  };

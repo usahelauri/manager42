@@ -1,11 +1,13 @@
 import { api } from 'sdk';
-import { OWNER, accounts } from '../lib/config.js';
+import { OWNER, accounts, delegates } from '../lib/config.js';
 import { mutate, read } from '../lib/storage.js';
 import { local, quiet, reminder, userCategories } from '../lib/core.js';
 import { kb, appButton, digest, reminderKeyboard, missedMoveLine, bold, compose, taskText } from '../lib/messages.js';
 import { reminderLine } from '../lib/reminder-voice.js';
-const releaseId='recurrence-and-reschedule-v21';
+const releaseId='delegation-v22';
 const releaseNews=[
+ 'У задач новые подписи: «Простая», «Важная», «Паническая» и «Просрочка».',
+ 'Поручения от владельца выделены чёрно-белым и подписаны «Поручение».',
  'Олег теперь называется «Олег Ассистент». Ссылка та же.',
  'Для повторов только расписание и время, дату посчитаю сам.',
  'Срок можно перенести из напоминания. Если он сорван, отметка остаётся, а напоминания идут по новому сроку.',
@@ -31,6 +33,34 @@ async function once(user,key,now,make){
   console.error('Notification delivery failed',e?.error_code??'transport');
  }
 }
+async function delegationUpdates(user,now){
+ const person=delegates().find(p=>p.id===user);
+ if(!person||!OWNER)return;
+ const d=await read(user);
+ const candidates=d.items.filter(t=>t.delegated&&t.due<=now||t.delegated&&t.done);
+ const notifyOne=async (t,status)=>{
+  const mark=status+':'+t.occ;
+  if(t.delegateNotified?.[mark])return;
+  const claim=await mutate(user,live=>{
+   const item=live.items.find(x=>x.id===t.id&&x.occ===t.occ);
+   if(!item||item.delegateNotified?.[mark])return false;
+   (item.delegateNotified??={})[mark]=true;
+   return true;
+  });
+  if(!claim)return;
+  try{
+   const button=appButton();
+   await api.sendMessage({chat_id:OWNER,parse_mode:'HTML',text:compose(status==='done'?'Поручение выполнено':'Поручение · Просрочка',person.name+' · '+t.title),...(button?{reply_markup:kb([button])}:{})});
+  }catch(e){
+   if(e?.parameters?.retry_after)await mutate(user,live=>{const item=live.items.find(x=>x.id===t.id&&x.occ===t.occ);if(item?.delegateNotified)delete item.delegateNotified[mark];});
+   console.error('Delegation update failed',e?.error_code??'transport');
+  }
+ };
+ for(const t of candidates.filter(t=>t.done&&!t.delegateNotified?.['done:'+t.occ]||t.due<=now&&(!t.done||t.completed>t.due)&&!t.delegateNotified?.['late:'+t.occ]).slice(0,12)){
+  if(t.due<=now&&(!t.done||t.completed>t.due))await notifyOne(t,'late');
+  if(t.done)await notifyOne(t,'done');
+ }
+}
 async function tickUser(input,user,now){
  const d=await read(user);if(!d.enabled)return;
  const [day,hm]=local(now).split('T');
@@ -46,6 +76,7 @@ async function tickUser(input,user,now){
  });
  if(input?.daily==='evening'||(mins>=1290&&mins<1295))await once(user,'evening:'+day,now,()=>({text:bold(nightPrompt),...(plan?{reply_markup:kb([plan])}:{})}));
  if(input?.daily)return;
+ await delegationUpdates(user,now);
  let count=0;
  const queue=d.items.map(x=>[x,reminder(x,now)]).filter(([,e])=>e&&!d.delivered[e.id]).sort(([x,xe],[y,ye])=>Number(ye.late)-Number(xe.late)||x.due-y.due);
  for(const [item,ev] of queue){
@@ -53,7 +84,7 @@ async function tickUser(input,user,now){
   await once(user,ev.id,now,live=>{
    const t=live.items.find(x=>x.id===item.id);
    if(!t||reminder(t,now)?.id!==ev.id)return null;
-   const body=ev.late?'🚨 ЧП · КОСМОДЕМЬЯНЕЦ\nДедлайн просрочен':'Напоминание · за '+ev.label;
+   const body=t.delegated?(ev.late?'Поручение · Просрочка':'Поручение · за '+ev.label):ev.late?'🚨 ЧП · ПРОСРОЧКА\nДедлайн просрочен':'Напоминание · за '+ev.label;
    const voice=user===OWNER?(t.lastMissedDue!=null&&!ev.late?missedMoveLine(t)+' '+reminderLine(t,ev):reminderLine(t,ev)):ev.late?'Задача ещё открыта. Отметьте её, когда закончите.':'Проверьте, всё ли идёт по плану.';
    return {text:compose(body,taskText(t,userCategories(live,user===OWNER)),voice),reply_markup:reminderKeyboard(t,now)};
   });

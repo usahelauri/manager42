@@ -46,19 +46,21 @@ function call(input){
 function message(s,cls='empty'){root.replaceChildren(mk('p',cls,s));}
 function card(d,dayGroup=false){
  const late=isLate(d,state.now)||finishedLate(d);
- const x=mk('div','row'+(late?' openlate':'')), b=d.done?mk('div','task'):btn('',()=>openForm(d),'task');
+ const x=mk('div','row'+(late?' openlate':'')+(d.delegated?' delegated-card':'')), b=d.done||d.delegated?mk('div','task'):btn('',()=>openForm(d),'task');
  b.append(mk('strong',null,d.title));
  const info=mk('div','meta');
  const [datePart,timePart]=d.due?local(d.due).split('T'):[];
  const date=d.due?((dayGroup||datePart===local(state.now).slice(0,10))?timePart:datePart.split('-').reverse().join('.')+' · '+timePart):(d.done?'Дедлайн не назначен':'Назначить дедлайн');
- info.append(mk('span','prio '+d.priority,levels[d.priority]),mk('span',null,(state.categories??cats)[d.category]),mk('span',null,date));
+ if(d.delegated)info.append(mk('span','delegate-label','Поручение'));
+ else info.append(mk('span','prio '+d.priority,levels[d.priority]),mk('span',null,(state.categories??cats)[d.category]));
+ info.append(mk('span',null,date));
  if(d.repeat!=='none')info.append(mk('span',null,repeats[d.repeat]));
- if(late)info.append(mk('span','late','🚨 Космодемьянец'));
+ if(late)info.append(mk('span','late','🚨 Просрочка'));
  if(d.lastMissedDue!=null)info.append(mk('span','late moved-note','Перенесена после дедлайна'));
  if(d.done)info.append(mk('span','done-tag','Выполнено'));
  b.append(info);x.append(b);
  if(!d.done){const c=btn('✓',()=>mark(d,c),'check');c.setAttribute('aria-label','Выполнено: '+d.title);x.append(c);}
- else {const del=btn('Удалить',()=>askDelete(d),'archive-delete minor');del.setAttribute('aria-label','Удалить: '+d.title);x.append(del);}
+ else if(!d.delegated){const del=btn('Удалить',()=>askDelete(d),'archive-delete minor');del.setAttribute('aria-label','Удалить: '+d.title);x.append(del);}
  return x;
 }
 function list(name,items,empty){
@@ -90,6 +92,7 @@ function paintAvatar(){
  if(portrait.getAttribute('src')!==next)portrait.src=next;
 }
 function render(){
+ $('#delegateOpen').hidden=!state.canDelegate;
  document.documentElement.dataset.theme=state.theme??'neutral';paintAvatar();
  $('#category').replaceChildren();options('#category',state.categories??cats);
  const friendly=(new Intl.DateTimeFormat('ru-RU',{timeZone:'Europe/Moscow',weekday:'long',day:'numeric',month:'long'})).format(state.now);
@@ -182,7 +185,7 @@ $('#deleteTask').onclick=async()=>{
 const readRule=()=>({time:$('#ruleTime').value,weekday:$('#ruleWeek').value,monthDay:$('#ruleMonth').value});
 function refreshRule(){
  const repeat=$('#repeat').value, moving=formMode==='move', repeating=!moving&&repeat!=='none';
- $('#dueField').hidden=repeating;$('#due').disabled=repeating;$('#due').required=moving;
+ $('#dueField').hidden=repeating;$('#due').disabled=repeating;$('#due').required=moving||formMode==='delegate';
  $('#ruleFields').hidden=!repeating;$('#ruleTime').disabled=!repeating;$('#ruleTime').required=repeating;
  $('#ruleWeekField').hidden=!repeating||repeat!=='weekly';$('#ruleWeek').disabled=$('#ruleWeekField').hidden;$('#ruleWeek').required=!$('#ruleWeek').disabled;
  $('#ruleMonthField').hidden=!repeating||repeat!=='monthly';$('#ruleMonth').disabled=$('#ruleMonthField').hidden;$('#ruleMonth').required=!$('#ruleMonth').disabled;
@@ -209,14 +212,16 @@ function openForm(d=null,c=null,mode='task',draft=null){
  if(loading||editor.open)return;
  editing=d;formMode=mode;draftId=draft;
  nonce=globalThis.crypto?.randomUUID?.()??'demo-'+Date.now()+'-'+Math.random().toString(32).slice(2);
- const moving=mode==='move';
+ const moving=mode==='move', assigning=mode==='delegate';
+ $('#delegatePerson').hidden=!assigning;$('#delegateRecipient').disabled=!assigning;$('#delegateRecipient').required=assigning;
  for(const el of form.querySelectorAll('[data-full-field]'))el.hidden=moving;
+ form.querySelector('#category').closest('.cols').hidden=moving||assigning;
  $('#moveTaskName').hidden=!moving;$('#moveTaskName').textContent=moving?d.title:'';
- $('#due').required=moving;
+ $('#due').required=moving||formMode==='delegate';
  if(moving)$('#due').min=local(state.now+60000);
  else $('#due').removeAttribute('min');
  $('#save').textContent=moving?'Перенести':mode==='draft'?'Сохранить задачу':'Сохранить';
- $('#error').textContent='';$('#editorTitle').textContent=moving?'Перенести дедлайн':mode==='draft'?'Исправить черновик':d?'Изменить задачу':'Новая задача';
+ $('#error').textContent='';$('#editorTitle').textContent=moving?'Перенести дедлайн':mode==='draft'?'Исправить черновик':assigning?'Новое поручение':d?'Изменить задачу':'Новая задача';
  $('#title').value=d?.title??'';$('#category').value=d?.category??c??group??'personal';
  $('#priority').value=d?.priority??'green';$('#due').value=d?.due?local(d.due):'';$('#repeat').value=d?.repeat??'none';
  const rule=ruleFor(d);
@@ -231,6 +236,11 @@ form.onsubmit=async e=>{
  try{
   const task={title:$('#title').value,category:$('#category').value,priority:$('#priority').value,repeat:$('#repeat').value,due:$('#due').value};
   if(formMode!=='move'&&task.repeat!=='none'){task.rule=readRule();delete task.due;}
+  if(formMode==='delegate'){
+   const r=await call({action:'delegateCreate',assignee:Number($('#delegateRecipient').value),nonce,task});
+   editor.close();notice(r.notified?'Поручение назначено. Telegram принял уведомление.':'Поручение сохранено. Доставка уведомления не подтверждена.');
+   return;
+  }
   if(formMode!=='move')taskFields(task,state.categories??cats,state.now,formMode==='task'?editing:null);
   const action=formMode==='move'?'reschedule':formMode==='draft'?'saveDraft':editing?'edit':'create';
   state=await call({action,id:draftId??editing?.id,occ:editing?.occ,rev:editing?.rev,nonce,task,due:task.due});editor.close();render();
@@ -242,6 +252,27 @@ editor.addEventListener('cancel',e=>{if(loading)e.preventDefault();});
 $('#clear').onclick=()=>{$('#due').value='';$('#repeat').value='none';refreshRule();};
 $('#add').onclick=()=>openForm(null,active==='categories'?group:null);
 for(const b of document.querySelectorAll('#nav button'))b.onclick=()=>{active=b.dataset.view;render();};
+const delegateDialog=$('#delegateDialog');
+$('#delegateClose').onclick=()=>delegateDialog.close();
+$('#delegateOpen').onclick=async()=>{
+ if(!state.canDelegate||delegateDialog.open)return;
+ $('#delegateStatus').textContent='Загружаю…';$('#delegateList').replaceChildren();$('#delegateAdd').disabled=true;
+ delegateDialog.showModal();
+ try{
+  const {people,items}=await call({action:'delegateList'});
+  $('#delegateStatus').textContent=people.length?'Выберите исполнителя, чтобы выдать поручение.':'Подключённые исполнители пока не настроены.';
+  $('#delegateRecipient').replaceChildren();options('#delegateRecipient',Object.fromEntries(people.map(p=>[p.id,p.name])));
+  $('#delegateAdd').disabled=!people.length;
+  const rows=items.sort((a,b)=>Number(a.done)-Number(b.done)||a.due-b.due);
+  for(const item of rows){
+   const row=mk('div','row delegated-card'), body=mk('div','task');
+   const late=item.due<=state.now&&!item.done||(item.done&&item.completed>item.due);
+   body.append(mk('strong',null,item.title),mk('div','meta',item.name+' · '+local(item.due).replace('T',' · ')+' · '+(item.done?(late?'Выполнено с просрочкой':'Выполнено'):late?'Просрочка':'Открыто')));
+   row.append(body);$('#delegateList').append(row);
+  }
+ }catch(e){$('#delegateStatus').textContent=e.message;}
+};
+$('#delegateAdd').onclick=()=>{delegateDialog.close();openForm(null,'personal','delegate');};
 const settings=$('#settingsDialog'), tour=$('#tourDialog'), catForm=$('#categoryForm');
 let catEdit=null, step=0, tourReplay=false;
 function editCategory(id=null){
@@ -283,10 +314,10 @@ const slides=[
  {title:'Разложите дела по категориям',paragraphs:['Для начала подойдут «Личное», «Работа» и «Досуг». Можно оставить свои категории, добавить новую или переименовать существующую прямо здесь.','При переименовании все задачи останутся в той же категории.']},
  {title:'Как добавить и закрыть задачу',paragraphs:['Нажмите «Новая задача». Впишите дело, выберите категорию и важность, добавьте дедлайн, если он известен.','Можно написать задачу боту в личку: он покажет, что понял, а вы подтвердите. Когда закончите, нажмите «Выполнено» в приложении или в сообщении от бота.']},
  {title:'Цвета и просрочка',levels:[
-  ['green','Марлины','Простые, несрочные задачи, которые всё равно нужно сделать.'],
-  ['yellow','Паникёры','Важные задачи, но запас времени ещё есть.'],
-  ['red','Стартроны','Очень важные задачи без запаса времени. Откладывать нельзя.'],
-  ['late','Космодемьянец','Любая просроченная задача, независимо от цвета. Бот напоминает каждый час, кроме тихих часов, пока вы не отметите её выполненной.']
+  ['green','Простая','Простые, несрочные задачи, которые всё равно нужно сделать.'],
+  ['yellow','Важная','Важные задачи, но запас времени ещё есть.'],
+  ['red','Паническая','Очень важные задачи без запаса времени. Откладывать нельзя.'],
+  ['late','Просрочка','Любая просроченная задача, независимо от цвета. Бот напоминает каждый час, кроме тихих часов, пока вы не отметите её выполненной.']
  ]}
 ];
 const controls=$('#categoryControls');
@@ -302,7 +333,7 @@ function tourSample(){
   const el=mk('div','row'+(status==='late'?' openlate':''));
   const info=mk('div','task');
   const meta=mk('div','meta');
-  if(status)meta.append(mk('span',status==='late'?'late':status==='done'?'done-tag':'prio '+status,status==='late'?'🚨 Космодемьянец':status==='done'?'Выполнено':levels[status]));
+  if(status)meta.append(mk('span',status==='late'?'late':status==='done'?'done-tag':'prio '+status,status==='late'?'🚨 Просрочка':status==='done'?'Выполнено':levels[status]));
   if(text)meta.append(mk('span',null,text));
   info.append(mk('strong',null,title),meta);el.append(info);return el;
  };

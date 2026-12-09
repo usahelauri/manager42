@@ -16,6 +16,7 @@ export default async function(q){
    if(op==='move'){
     const task=d.items.find(t=>t.id===id);
     if(!task||task.done||task.occ!==+occ)return 'Эта отметка уже не актуальна.';
+    if(task.delegated)return 'Срок поручения назначает владелец.';
     const due=quickMoveDue(task,now);
     if(!due)return 'Выберите новую дату в приложении.';
     updateTask(task,{due},now);

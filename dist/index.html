@@ -5,7 +5,7 @@
 <link rel="stylesheet" href="./style.css">
 <link rel="stylesheet" href="./race.css">
 <link rel="stylesheet" href="./profiles.css">
-<link rel="stylesheet" href="./controls.css">
+<link rel="stylesheet" href="./controls.css?v=22">
 <script defer src="https://telegram.org/js/telegram-web-app.js"></script>
 </head><body>
 <div class="shell">
@@ -18,12 +18,14 @@
 <nav aria-label="Разделы задач" id="nav"><button data-view="today" aria-pressed="true">Ближайшие</button><button data-view="categories">Категории</button><button data-view="done">Готово</button><button data-view="late">Просрочено</button></nav>
 <p id="taskNotice" class="deep-notice" role="status" hidden></p>
 <div id="content" aria-live="polite"><p class="empty">Загружаю задачи…</p></div>
+<button id="delegateOpen" type="button" class="minor" hidden>Моё делегирование</button>
 </main>
 <footer><button id="add" class="primary" aria-label="Новая задача">
 <span class="add-plus" aria-hidden="true">+</span><span class="add-label">Новая задача</span><span class="add-motif" aria-hidden="true"><svg viewBox="0 0 54 28" class="stock-motion" focusable="false"><path d="M1 22h52M1 14h52M1 6h52" class="plot-grid"/><path d="m3 22 10-7 9 2 11-10 8 3 10-7m0 0h-7m7 0v7" class="plot-line"/></svg></span></button></footer>
 </div>
 <dialog id="editor" aria-labelledby="editorTitle"><form id="form"><header><h2 id="editorTitle">Новая задача</h2><button class="close" type="button" aria-label="Закрыть">×</button></header>
 <p id="moveTaskName" hidden></p>
+<label id="delegatePerson" hidden>Кому поручить<select id="delegateRecipient" disabled></select></label>
 <label data-full-field>Что нужно сделать?<textarea id="title" rows="3" maxlength="300" required placeholder="Например, обновить прайс"></textarea></label>
 <div class="cols" data-full-field><label>Категория<select id="category" required></select></label><label>Важность<select id="priority" required></select></label></div>
 <div class="cols" data-full-field><label>Повтор<select id="repeat"></select></label><button id="clear" class="minor" type="button">Убрать срок</button></div>
@@ -36,6 +38,11 @@
 <p id="error" role="alert"></p>
 <button class="primary" type="submit" id="save">Сохранить</button>
 </form></dialog>
+<dialog id="delegateDialog" aria-labelledby="delegateTitle"><div class="panel">
+<header><h2 id="delegateTitle">Моё делегирование</h2><button class="close" type="button" id="delegateClose" aria-label="Закрыть делегирование">×</button></header>
+<p id="delegateStatus" role="status"></p><div id="delegateList"></div>
+<button class="primary" type="button" id="delegateAdd" disabled>Новое поручение</button>
+</div></dialog>
 <dialog id="deleteDialog" aria-labelledby="deleteTitle">
 <h2 id="deleteTitle">Удалить завершённую задачу?</h2>
 <p id="deleteTaskName"></p>
@@ -65,5 +72,5 @@
 <label>Что улучшить в первую очередь?<select id="pulseTopic" required><option value="">Выберите вариант</option><option value="easy">Всё устраивает</option><option value="speed">Скорость</option><option value="reminders">Напоминания</option><option value="navigation">Разделы и кнопки</option><option value="other">Другое</option></select></label>
 <p id="pulseError" class="error" role="alert"></p><button class="primary" type="submit" id="pulseSend">Отправить отзыв</button>
 </form></dialog>
-<script type="module" src="./app.js"></script>
+<script type="module" src="./app.js?v=22"></script>
 </body></html>

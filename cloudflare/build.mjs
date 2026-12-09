@@ -13,7 +13,7 @@ for(const name of ['handlers','endpoints','tasks']){
 }
 await rm(out+'/bot/schema.js');
 for(const [file,code] of Object.entries({
- 'config.js':"export { OWNER, accounts, allowed, BOT_USERNAME, APP_NAME, appLink } from '../../runtime/config.mjs';\n",
+ 'config.js':"export { OWNER, accounts, allowed, delegates, BOT_USERNAME, APP_NAME, appLink } from '../../runtime/config.mjs';\n",
  'storage.js':"export { read, mutate } from '../../runtime/storage.mjs';\n",
 }))await writeFile(out+'/bot/lib/'+file,code);
 const app=out+'/assets/app.js';

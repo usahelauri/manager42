@@ -35,7 +35,7 @@ export function sortCategory(items,sort='deadline'){
  return [...items].sort((a,b)=>(sort==='priority'?order(ranks[a.priority],ranks[b.priority]):0)
   || order(a.due??Infinity,b.due??Infinity)||order(b.created??0,a.created??0));
 }
-export const levels={green:'Марлины',yellow:'Паникёры',red:'Стартроны'};
+export const levels={green:'Простая',yellow:'Важная',red:'Паническая'};
 export const repeats={none:'Не повторять',daily:'Каждый день',weekdays:'По будням',weekly:'Каждую неделю',monthly:'Каждый месяц'};
 const min=60000, day=1440*min, msk=180*min;
 export const offsets=[[10080,'неделю'],[4320,'3 дня'],[2880,'2 дня'],[1440,'день'],[360,'6 часов'],[60,'час'],[15,'15 минут']];
@@ -234,7 +234,7 @@ function draftTitle(original,s,metadata,matched,hasSchedule){
  let result=stripSpans(original,removable).trim();
  if(removable.length)result=result.replace(boundaryPunct,'').replace(/[\s,;:—–-]+$/u,'');
  return result
-  .replace(/^(?:(?:марлины|паник[её]ры|стартроны|очень важно|срочно|важно)\s*[,;:.—–-]+\s*)+/iu,'')
+  .replace(/^(?:(?:марлины|паник[её]ры|стартроны|простая(?: задача)?|важная(?: задача)?|паническая(?: задача)?|очень важно|срочно|важно)\s*[,;:.—–-]+\s*)+/iu,'')
   .replace(/\s{2,}/gu,' ').replace(/\s+([,.;:!?])/gu,'$1').trim();
 }
 export function infer(input,now=Date.now(),categories=cats) {
@@ -255,7 +255,7 @@ export function infer(input,now=Date.now(),categories=cats) {
  const category=metadata?.id??(inferred&&Object.hasOwn(categories,inferred)?inferred:
   leisure&&Object.hasOwn(categories,'leisure')?'leisure':
   (inferred||work)&&Object.hasOwn(categories,'work')?'work':'personal');
- const priority=/стартрон|очень важ|срочн|катастроф|критич/iu.test(s)?'red':/паникер|важн|особого вниман/iu.test(s)?'yellow':'green';
+ const priority=/стартрон|паническ|очень важ|срочн|катастроф|критич/iu.test(s)?'red':/паникер|важн|особого вниман/iu.test(s)?'yellow':'green';
  const {date,at,hasTime,rel,matched}=scheduleParts(s,now);
  const t=local(now);
  let due=date?parseLocal(date+'T'+at):null;
@@ -341,9 +341,9 @@ export function finishTask(items,id,occ,now) {
  const t=items.find(item=>item.id===id);
  if(!t||t.done||t.occ!==occ)return false;
  const snapshot={...t,id:t.id+':completed:'+t.occ,done:true,completed:now};
- delete snapshot.nonce;
+ delete snapshot.nonce;delete snapshot.delegateNonce;
  if(!complete(t,occ,now))return false;
- if(!t.done)items.push(snapshot);
+ if(!t.done){delete t.delegateNotified;items.push(snapshot);}
  return true;
 }
 export function removeCompleted(items,id){

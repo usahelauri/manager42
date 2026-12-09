@@ -27,7 +27,7 @@ const assert=require('node:assert/strict');
   await page.getByRole('button',{name:'Переименовать: Планы'}).waitFor();
   await next.click();await next.click();
   await page.getByRole('heading',{name:'Цвета и просрочка'}).waitFor();
-  for(const name of ['Марлины','Паникёры','Стартроны','Космодемьянец'])await page.locator('#tourDialog').getByText(name,{exact:true}).waitFor();
+  for(const name of ['Простая','Важная','Паническая','Просрочка'])await page.locator('#tourDialog').getByText(name,{exact:true}).waitFor();
   await next.click();
   await page.locator('#tourDialog').waitFor({state:'hidden'});
   await page.reload();

@@ -8,4 +8,5 @@ export function appLink(plan=false) {
 }
 
 export const accounts=()=>OWNER?[OWNER]:[];
+export const delegates=()=>[];
 export const allowed=id=>accounts().includes(id);
