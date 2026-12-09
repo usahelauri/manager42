@@ -6,10 +6,11 @@
 <link rel="stylesheet" href="./profiles.css?v=23">
 <link rel="stylesheet" href="./controls.css?v=23">
 <link rel="stylesheet" href="./themes.css?v=28">
+<link rel="stylesheet" href="./calories.css?v=31">
 <script defer src="https://telegram.org/js/telegram-web-app.js"></script>
 </head><body>
 <div class="shell">
-<header class="mast"><div class="brand"><span class="mark"><img id="avatar" src="./assets/oleg-neutral.webp" alt="" width="52" height="52" /></span><div><div class="kicker">ЛИЧНОЕ ПРОСТРАНСТВО</div><strong>Олег</strong></div></div><div class="mast-actions"><button type="button" class="minor" id="settings" disabled aria-label="Настройки Олега">⚙ Настройки</button></div></header>
+<header class="mast"><div class="brand"><span class="mark"><img id="avatar" src="./assets/oleg-neutral.webp" alt="" width="52" height="52" /></span><div><div class="kicker">ЛИЧНОЕ ПРОСТРАНСТВО</div><strong>Олег</strong></div></div><div class="mast-actions"><button type="button" class="minor" id="spaces" hidden>Разделы</button><button type="button" class="minor" id="settings" disabled aria-label="Настройки Олега">⚙ Настройки</button></div></header>
 <main>
 <section class="hero"><p class="kicker" id="day"></p><h1 id="heading">Ближайшие</h1><p id="subtitle">Сегодня, завтра и послезавтра.</p></section>
 <div id="demo" class="demo" hidden>Демо: данные остаются в этом браузере, уведомления не отправляются.</div>
@@ -66,5 +67,5 @@
 <label>Что улучшить в первую очередь?<select id="pulseTopic" required><option value="">Выберите вариант</option><option value="easy">Всё устраивает</option><option value="speed">Скорость</option><option value="reminders">Напоминания</option><option value="navigation">Разделы и кнопки</option><option value="other">Другое</option></select></label>
 <p id="pulseError" class="error" role="alert"></p><button class="primary" type="submit" id="pulseSend">Отправить отзыв</button>
 </form></dialog>
-<script type="module" src="./app.js?v=28"></script>
+<script type="module" src="./app.js?v=31"></script>
 </body></html>

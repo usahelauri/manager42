@@ -6,10 +6,17 @@ import taskEndpoint from '../bot/endpoints/tasks.js';
 import message from '../bot/handlers/message.js';
 import callback from '../bot/handlers/callback_query.js';
 import tick from '../bot/tasks/tick.js';
-import {metric,reserveReport} from './storage.mjs';
+import {metric,reserveReport,read,mutate} from './storage.mjs';
 import {actionMetric,period,reportTime,summary} from './metrics-core.mjs';
 import {direct,voiceFile,handleVoice,launchVoice} from './voice.mjs';
+import {calorieClock, CaloriesError, makeCalories} from './calories.mjs';
+import {delegationDirectory} from '../bot/lib/directory.js';
 export {OlegState} from './storage.mjs';
+const calories=makeCalories({owner:OWNER,read,mutate,send:x=>api.sendMessage(x),async canReceive(id,first){
+ if(!await hasAccess(id))return false;
+ if(!first)return true;
+ return (await delegationDirectory()).some(person=>person.id===id&&person.name.trim().toLowerCase()==='рома');
+}});
 const json=(data,status=200)=>Response.json(data,{status,headers:{'Cache-Control':'no-store','X-Content-Type-Options':'nosniff'}});
 const error=(message,status)=>json({error:message},status);
 const note=(ctx,user,event)=>{if(event&&Number.isSafeInteger(user)&&user!==OWNER )ctx.waitUntil(hasAccess(user).then(ok=>ok?metric(user,{type:'event',event}):null).catch(()=>{}));};
@@ -28,8 +35,8 @@ async function weekly(now){
 export default {
  async fetch(req,env,ctx){
   const path=new URL(req.url).pathname;
-  if(path==='/health')return json({service:'oleg',release:'reminder-voice-first-v30',voiceConfigured:Boolean(env.AI),configured:Boolean(OWNER&&env.OLEG_BOT_TOKEN&&env.OLEG_WEBHOOK_SECRET)});
-  if(path!=='/api/tasks'&&path!=='/telegram/webhook')return env.ASSETS.fetch(req);
+  if(path==='/health')return json({service:'oleg',release:'open-food-calories-v31',voiceConfigured:Boolean(env.AI),configured:Boolean(OWNER&&env.OLEG_BOT_TOKEN&&env.OLEG_WEBHOOK_SECRET)});
+  if(path!=='/api/tasks'&&path!=='/api/calories'&&path!=='/telegram/webhook')return env.ASSETS.fetch(req);
   if(req.method!=='POST')return error('Метод не поддерживается.',405);
   if(!OWNER||!env.OLEG_BOT_TOKEN||!env.OLEG_WEBHOOK_SECRET)return error('Приложение ещё не подключено.',503);
   if(path==='/telegram/webhook'&&!secureEqual(req.headers.get('X-Telegram-Bot-Api-Secret-Token'),env.OLEG_WEBHOOK_SECRET))return error('Доступ запрещён.',403);
@@ -42,6 +49,11 @@ export default {
   }catch{return error('Неверный запрос.',400);}
   let actor;
   try{
+   if(path==='/api/calories'){
+    const actor=(await verifiedUser(body?.initData,env.OLEG_BOT_TOKEN))?.id;
+    if(actor!==OWNER)return error('Раздел доступен только владельцу.',403);
+    return json(await calories.endpoint(actor,body?.input));
+   }
    if(path==='/api/tasks'){
     const user=await verifiedUser(body?.initData,env.OLEG_BOT_TOKEN);
     if(!(await hasAccess(user?.id)))return error('Доступ по приглашению. Если окно давно открыто, откройте его заново.',403);
@@ -63,6 +75,16 @@ export default {
     ctx.waitUntil(launchVoice(actor,env.AI).catch(()=>console.error('Voice announcement unavailable')));
     return json({ok:true});
    }
+   const text=body?.message?.text;
+   if(chat?.type==='private'&&body?.message?.from?.id===OWNER&&chat.id===OWNER&&typeof text==='string'&&/^\/calorie_recipient(?:@OlegPitlaneTasksBot)?(?:\s|$)/i.test(text)){
+    let response='Рома подключён к отчёту калорий. Автоотправка в 22:00.';
+    try{
+     const match=/^\/calorie_recipient(?:@OlegPitlaneTasksBot)?\s+([1-9]\d{0,15})\s*$/i.exec(text);
+     await calories.setRecipient(OWNER,Number(match?.[1]));
+    }catch(e){if(!(e instanceof CaloriesError))throw e;response=e.message;}
+    await api.sendMessage({chat_id:OWNER,text:response});
+    return json({ok:true});
+   }
    const replay=body?.message?.reply_to_message;
    if(await direct(body?.message)&&actor===OWNER&&replay?.from?.id===OWNER&&/^\/voice_test(?:@OlegPitlaneTasksBot)?$/i.test(body.message.text??'')&&voiceFile(replay)){
     ctx.waitUntil(handleVoice({...replay,chat:body.message.chat,message_id:body.message.message_id},env).catch(()=>console.error('Voice test unavailable')));
@@ -77,12 +99,13 @@ export default {
    note(ctx,actor,'bot');
    return json({ok:true});
   }catch(e){
+   if(path==='/api/calories'&&e instanceof CaloriesError)return error(e.message,400);
    if(path==='/api/tasks'&&e instanceof EndpointError){note(ctx,actor,'invalid');return error(e.message,400);}
    note(ctx,actor,'failed');
    return error('Не удалось обработать запрос. Повторите позже.',503);
   }
  },
  scheduled(_event,env,ctx){
-  if(OWNER&&env.OLEG_BOT_TOKEN&&env.OLEG_WEBHOOK_SECRET){ctx.waitUntil(tick({}));const now=Date.now();if(reportTime(now))ctx.waitUntil(weekly(now).catch(()=>console.error('Weekly report unavailable')));}
+  if(OWNER&&env.OLEG_BOT_TOKEN&&env.OLEG_WEBHOOK_SECRET){ctx.waitUntil(tick({}));const now=Date.now();if(calorieClock(now).report)ctx.waitUntil(calories.scheduled(now).catch(()=>console.error('Calorie report unavailable')));if(reportTime(now))ctx.waitUntil(weekly(now).catch(()=>console.error('Weekly report unavailable')));}
  }
 };
