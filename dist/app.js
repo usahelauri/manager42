@@ -2,6 +2,7 @@ import {cats,themes,profileState,changePreference,userCategories,sortCategory,le
 const $=s=>document.querySelector(s), root=$('#content'), editor=$('#editor'), form=$('#form');
 const deleteDialog=$('#deleteDialog');
 const foldedDays=new Set();
+let delegation=null, delegationRequest=0;
 let deleting=null;
 const tg=window.Telegram?.WebApp, demo=new URLSearchParams(location.search).get('demo')==='1'&&!tg?.initData;
 const key='secretary-demo-v1';
@@ -101,13 +102,21 @@ function categoryRow(caption,count,selected,select){
  b.append(glyph,mk('span','category-title',caption),mk('small','category-count',count+' открыто'),arrow);return b;
 }
 function render(){
+ const canViewDelegation=state.canDelegate||state.groupMember;
+ if(active==='delegation'&&!canViewDelegation)active='today';
+ const delegating=active==='delegation';
+ $('footer').hidden=delegating&&!state.canDelegate;
+ const addLabel=delegating?'Новое поручение':'Новая задача';
+ $('#add .add-label').textContent=addLabel;
+ $('#add').setAttribute('aria-label',addLabel);
+ $('#add').disabled=delegating&&!delegation?.people?.length;
  root.closest('main').dataset.view=active;
- $('#delegateOpen').hidden=!state.canDelegate;
+ $('#delegateOpen').hidden=!canViewDelegation;
  document.documentElement.dataset.theme=state.theme??'neutral';paintAvatar();
  $('#category').replaceChildren();options('#category',state.categories??cats);
  const friendly=(new Intl.DateTimeFormat('ru-RU',{timeZone:'Europe/Moscow',weekday:'long',day:'numeric',month:'long'})).format(state.now);
  $('#day').textContent=friendly.toUpperCase();
- $('#heading').textContent={today:'Ближайшие',categories:'Категории',done:'Готово',late:'Просрочено'}[active];
+ $('#heading').textContent={today:'Ближайшие',categories:'Категории',done:'Готово',late:'Просрочено',delegation:'Поручения'}[active];
  const all=state.items??[];
  const score={red:0,yellow:1,green:2};
  const run=all.filter(d=>!d.done).sort((a,b)=>score[a.priority]-score[b.priority]||(a.due??Infinity)-(b.due??Infinity)||a.created-b.created);
@@ -115,9 +124,10 @@ function render(){
  const missing=run.filter(d=>!d.due);
  const overdue=all.filter(d=>isLate(d,state.now)||finishedLate(d)).sort((a,b)=>a.due-b.due);
  const done=all.filter(d=>d.done&&!finishedLate(d)).sort((a,b)=>b.completed-a.completed);
- $('#subtitle').textContent={today:'Сегодня, завтра и послезавтра.',categories:'Откройте нужное направление.',done:'Задачи без просрочки. Останутся здесь, пока вы их не удалите.',late:'Все категории вместе, в том числе задачи, закрытые с опозданием.'}[active];
+ $('#subtitle').textContent={today:'Сегодня, завтра и послезавтра.',categories:'Откройте нужное направление.',done:'Задачи без просрочки. Останутся здесь, пока вы их не удалите.',late:'Все категории вместе, в том числе задачи, закрытые с опозданием.',delegation:state.canDelegate?'Назначайте поручения и смотрите, как они выполняются.':'Поручения, назначенные вам.'}[active];
  for(const b of document.querySelectorAll('#nav button'))b.setAttribute('aria-pressed',String(b.dataset.view===active));
  root.replaceChildren();
+ if(delegating){renderDelegation();return;}
  if(active==='today'){
   const labels=['Сегодня','Завтра','Послезавтра'];
   root.append(...near.map((d,i)=>dayBucket(labels[i],d,i===0?'near-current':'')));
@@ -249,7 +259,7 @@ form.onsubmit=async e=>{
   if(formMode!=='move'&&task.repeat!=='none'){task.rule=readRule();delete task.due;}
   if(formMode==='delegate'){
    const r=await call({action:'delegateCreate',assignee:Number($('#delegateRecipient').value),nonce,task});
-   editor.close();notice(r.notified?'Поручение назначено. Telegram принял уведомление.':'Поручение сохранено. Доставка уведомления не подтверждена.');
+   editor.close();void refreshDelegation();notice(r.notified?'Поручение назначено. Telegram принял уведомление.':'Поручение сохранено. Доставка уведомления не подтверждена.');
    return;
   }
   if(formMode!=='move')taskFields(task,state.categories??cats,state.now,formMode==='task'?editing:null);
@@ -261,29 +271,49 @@ form.onsubmit=async e=>{
 $('.close').onclick=()=>{if(!loading)editor.close();};
 editor.addEventListener('cancel',e=>{if(loading)e.preventDefault();});
 $('#clear').onclick=()=>{$('#due').value='';$('#repeat').value='none';refreshRule();};
-$('#add').onclick=()=>openForm(null,active==='categories'?group:null);
-for(const b of document.querySelectorAll('#nav button'))b.onclick=()=>{active=b.dataset.view;render();};
-const delegateDialog=$('#delegateDialog');
-$('#delegateClose').onclick=()=>delegateDialog.close();
-$('#delegateOpen').onclick=async()=>{
- if(!state.canDelegate||delegateDialog.open)return;
- $('#delegateStatus').textContent='Загружаю…';$('#delegateList').replaceChildren();$('#delegateAdd').disabled=true;
- delegateDialog.showModal();
+$('#add').onclick=()=>{
+ if(active==='delegation'){
+  if(!state.canDelegate||!delegation?.people?.length)return;
+  $('#delegateRecipient').replaceChildren();options('#delegateRecipient',Object.fromEntries(delegation.people.map(p=>[p.id,p.name])));
+  return openForm(null,'personal','delegate');
+ }
+ openForm(null,active==='categories'?group:null);
+};
+for(const b of document.querySelectorAll('#nav button'))b.onclick=()=>{
+ const next=b.dataset.view;if(next==='delegation'&&!state.canDelegate&&!state.groupMember)return;
+ active=next;
+ if(next==='delegation'&&state.canDelegate)void refreshDelegation();else render();
+};
+function renderDelegation(){
+ if(!state.canDelegate){
+  const mine=(state.items??[]).filter(t=>t.delegated===true);
+  const activeItems=sortCategory(mine.filter(t=>!t.done)), completed=mine.filter(t=>t.done).sort((a,b)=>b.completed-a.completed);
+  list(null,activeItems,'Открытых поручений пока нет.');
+  if(completed.length)list('Выполнено',completed,'');
+  return;
+ }
+ if(delegation?.error){root.append(mk('p','error',delegation.error),btn('Повторить',refreshDelegation,'minor'));return;}
+ if(!delegation){root.append(mk('p','empty','Загружаю поручения…'));return;}
+ if(!delegation.people.length){root.append(mk('p','empty','Подключённые исполнители пока не настроены.'));return;}
+ if(!delegation.items.length){root.append(mk('p','empty','Поручений пока нет. Нажмите «Новое поручение», чтобы назначить первое.'));return;}
+ const rows=[...delegation.items].sort((a,b)=>Number(a.done)-Number(b.done)||a.due-b.due);
+ for(const item of rows){
+  const row=mk('div','row delegated-card'), body=mk('div','task');
+  const late=item.due<=state.now&&!item.done||(item.done&&item.completed>item.due);
+  body.append(mk('strong',null,item.title),mk('div','meta',item.name+' · '+local(item.due).replace('T',' · ')+' · '+(item.done?(late?'Выполнено с просрочкой':'Выполнено'):late?'Просрочка':'Открыто')));
+  row.append(body);root.append(row);
+ }
+}
+async function refreshDelegation(){
+ if(!state.canDelegate||active!=='delegation')return;
+ const request=++delegationRequest;
+ delegation=null;render();
  try{
   const {people,items}=await call({action:'delegateList'});
-  $('#delegateStatus').textContent=people.length?'Выберите исполнителя, чтобы выдать поручение.':'Подключённые исполнители пока не настроены.';
-  $('#delegateRecipient').replaceChildren();options('#delegateRecipient',Object.fromEntries(people.map(p=>[p.id,p.name])));
-  $('#delegateAdd').disabled=!people.length;
-  const rows=items.sort((a,b)=>Number(a.done)-Number(b.done)||a.due-b.due);
-  for(const item of rows){
-   const row=mk('div','row delegated-card'), body=mk('div','task');
-   const late=item.due<=state.now&&!item.done||(item.done&&item.completed>item.due);
-   body.append(mk('strong',null,item.title),mk('div','meta',item.name+' · '+local(item.due).replace('T',' · ')+' · '+(item.done?(late?'Выполнено с просрочкой':'Выполнено'):late?'Просрочка':'Открыто')));
-   row.append(body);$('#delegateList').append(row);
-  }
- }catch(e){$('#delegateStatus').textContent=e.message;}
-};
-$('#delegateAdd').onclick=()=>{delegateDialog.close();openForm(null,'personal','delegate');};
+  if(request===delegationRequest)delegation={people,items};
+ }catch(e){if(request===delegationRequest)delegation={error:e.message};}
+ if(request===delegationRequest&&active==='delegation')render();
+}
 const settings=$('#settingsDialog'), tour=$('#tourDialog'), catForm=$('#categoryForm');
 let catEdit=null, step=0, tourReplay=false;
 function editCategory(id=null){

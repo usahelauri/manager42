@@ -5,12 +5,12 @@ import { mutate, read } from '../lib/storage.js';
 import { local, quiet, reminder, userCategories } from '../lib/core.js';
 import { kb, appButton, digest, reminderKeyboard, missedMoveLine, bold, compose, taskText } from '../lib/messages.js';
 import { reminderLine } from '../lib/reminder-voice.js';
-const releaseId='compact-task-guide-v27';
+const releaseId='delegation-section-v28';
 const releaseNews=[
  'В «Ближайших» дни сворачиваются, а категории теперь в компактном списке. Обучение показывает, как открыть категорию.',
  'В настройках три темы: «Светлая», «Тёмная» и жёлто-красная «Аркада».',
  'Новые подписи задач: «Простая», «Важная», «Паническая» и «Просрочка».',
- 'Поручения от владельца выделены чёрно-белым и подписаны «Поручение».',
+ 'Поручения от владельца выделены чёрно-белым. В «Поручениях» владелец назначает их, а исполнители видят только свои.',
  'В напоминаниях остались «Выполнено» и «Открыть задачи». Меняйте срок в карточке задачи.'
 ].join('\n• ');
 const nightPrompt='Какие задачи поставим, чтобы в ближайшее время получить новые результаты?';

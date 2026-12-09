@@ -117,3 +117,5 @@ main[data-view=categories] nav{padding-bottom:6px}
  padding-inline:2px;white-space:nowrap;min-width:0;font-size:clamp(10px,2.95vw,12px)
 }
 :root[data-theme=arcade]:not([data-welcome]) .row.delegated-card .check{background:#141414;color:#fff;border-color:#141414}
+
+:root[data-theme=arcade]:not([data-welcome]) #nav #delegateOpen{grid-column:span 2;margin:0}

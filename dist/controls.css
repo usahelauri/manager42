@@ -33,8 +33,6 @@
  :is(#add,.tour-add).primary:active:not(:disabled){transform:none}
 }
 
-#delegateOpen{margin:14px 0}
-#delegateList{display:grid;gap:8px;margin:12px 0}
 .delegated-card.row,.delegated-card.row.openlate{color:#141414;background:#fff;border:1px solid #222}
 .delegated-card .task,.delegated-card .meta,.delegated-card .late,.delegated-card .done-tag{color:#141414;background:transparent}
 .delegated-card .delegate-label{display:inline-block;background:#141414;color:#fff;padding:1px 6px;border-radius:4px;font-weight:700}
