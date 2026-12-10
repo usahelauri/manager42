@@ -127,3 +127,23 @@ test('recurring forms and spoken tasks calculate daily, weekdays, weekly and mon
  assert.equal(local(infer('По будням проверить остатки до 22',now).due),'2026-12-14T22:00');
  assert.equal(local(infer('Каждый месяц 15-го отправить отчёт до 22:00',now).due),'2026-12-15T22:00');
 });
+test('spoken category aliases and detached labels are routed without leaking into task titles',()=>{
+ const now=time('2026-12-10T20:00');
+ for(const [input,title] of [
+  ['Прийти на стажировку. Категория: Шотский. Срок: 11 декабря 2026 в 18:00','Прийти на стажировку'],
+  ['Прийти на стажировку завтра в 18:00, категория Шотский','Прийти на стажировку'],
+  ['Шотский, завтра в 18:00 прийти на стажировку','прийти на стажировку'],
+  ['В категории «Шотские задачи» завтра в 18:00 прийти на стажировку','прийти на стажировку'],
+  ['Прийти на стажировку завтра в 18:00, в шотские задачи','Прийти на стажировку'],
+ ]){
+  const task=infer(input,now);assert.equal(task.title,title);assert.equal(task.category,'shots');
+  assert.equal(local(task.due),'2026-12-11T18:00');
+ }
+ const personal=infer('Обновить прайс, категория Личные',now);
+ assert.equal(personal.title,'Обновить прайс');assert.equal(personal.category,'personal');
+ const custom=infer('Заказать лёд, категория «Закупка»',now,{...cats,custom:'Закупка'});
+ assert.equal(custom.title,'Заказать лёд');assert.equal(custom.category,'custom');
+ assert.equal(infer('Переписать раздел Дизайн нового меню',now).title,'Переписать раздел Дизайн нового меню');
+ assert.throws(()=>infer('Категория Шотский, завтра в 18:00',now),/что нужно сделать/);
+ assert.throws(()=>infer('Личные, обновить прайс, категория Шотский',now),/одну категорию/);
+});
