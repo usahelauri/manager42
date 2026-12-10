@@ -1,3 +1,4 @@
+import {createReading} from './reading.js?v=1';
 const el=(tag,text,cls)=>{const a=document.createElement(tag);if(text!=null)a.textContent=text;if(cls)a.className=cls;return a;};
 const button=(text,handler,cls='minor')=>{const b=el('button',text,cls);b.type='button';b.onclick=handler;return b;};
 const fmt=new Intl.NumberFormat('ru-RU',{maximumFractionDigits:2});
@@ -20,7 +21,9 @@ export function openOwnerSpaces(initData,route){
  const choice=el('div',null,'cal-choice');
  const tasks=button('Задачи',()=>space.d.close());
  const diaryButton=button('Отчёт калорий',()=>{space.d.close();main.d.showModal();void load();},'primary');
- choice.append(tasks,diaryButton);space.p.append(choice);
+ const openReading=createReading(initData);
+ const readingButton=button('Саморазвитие',()=>{space.d.close();openReading();});
+ choice.append(tasks,diaryButton,readingButton);space.p.append(choice);
  const switcher=document.querySelector('#spaces');
  switcher.hidden=false;switcher.onclick=()=>space.d.showModal();
 
@@ -136,4 +139,5 @@ export function openOwnerSpaces(initData,route){
  }
  if(route==='choose')space.d.showModal();
  else if(route==='calories'){main.d.showModal();void load();}
+ else if(route==='reading')openReading();
 }

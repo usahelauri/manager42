@@ -1,5 +1,5 @@
 import {goalCard} from './goals.js?v=33';
-import {openOwnerSpaces} from './calories.js?v=31';
+import {openOwnerSpaces} from './calories.js?v=34';
 import {cats,themes,profileState,changePreference,userCategories,sortCategory,levels,repeats,local,taskFields,newTask,finishTask,removeCompleted,finishedLate,upcomingDays,isLate,laterTasks,updateTask,parseLocal,ruleFor,weekdayNames,scheduledDue} from './core.js?v=33';
 const $=s=>document.querySelector(s), root=$('#content'), editor=$('#editor'), form=$('#form');
 const deleteDialog=$('#deleteDialog');
@@ -551,5 +551,5 @@ $('#demo').hidden=!demo;
 const startRoute=tg?.initDataUnsafe?.start_param??new URLSearchParams(location.search).get('startapp');
 if(startRoute==='plan')active='categories';
 $('#add').disabled=true;
-try{state=await call({action:'list'});$('#add').disabled=$('#settings').disabled=false;render();if(/^(?:move|draft)_/.test(startRoute??''))await openStartRoute(startRoute);else if(!state.tutorialDone)openTour();if(state.canDelegate&&!demo){openOwnerSpaces(tg?.initData,(!startRoute&&state.tutorialDone)?'choose':startRoute==='calories'?'calories':null);}void loadMetrics();}
+try{state=await call({action:'list'});$('#add').disabled=$('#settings').disabled=false;render();if(/^(?:move|draft)_/.test(startRoute??''))await openStartRoute(startRoute);else if(!state.tutorialDone)openTour();if(state.canDelegate&&!demo){openOwnerSpaces(tg?.initData,(!startRoute&&state.tutorialDone)?'choose':['calories','reading'].includes(startRoute)?startRoute:null);}void loadMetrics();}
 catch(e){message(e.message,'error');for(const b of document.querySelectorAll('#nav button'))b.disabled=true;}

@@ -1,0 +1,8 @@
+.reading-filters{display:flex;flex-wrap:wrap;gap:6px}
+.reading-filters button[aria-pressed=true]{border-color:var(--fg);color:var(--fg)}
+.reading-list{list-style:none;padding:0;margin:0;display:grid;gap:6px}
+.reading-row{display:flex;align-items:center;justify-content:flex-start;flex-wrap:nowrap;cursor:pointer}
+.reading-row input{width:18px;height:18px;min-height:0;flex:none;margin:0;padding:0;accent-color:var(--fg)}
+.reading-row span{min-width:0;line-height:1.35}
+.reading-dialog textarea{display:block;width:100%;margin-top:5px;padding:8px 10px;resize:vertical;font:inherit;color:var(--fg);background:var(--surface);border:1px solid var(--line);border-radius:8px}
+.reading-dialog [role=status]:empty{display:none}

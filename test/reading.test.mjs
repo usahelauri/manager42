@@ -1,0 +1,43 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {makeReading} from '../cloudflare/reading.mjs';
+function setup(){
+ let stored={items:[{title:'Обычная задача'}],calories:{untouched:true}};
+ const setupApi={owner:101,read:async id=>{assert.equal(id,101);return structuredClone(stored);},mutate:async(id,fn)=>{
+  assert.equal(id,101);const d=structuredClone(stored),result=fn(d);stored=d;return result;
+ }};
+ return {create:()=>makeReading(setupApi),state:()=>structuredClone(stored)};
+}
+test('owner-only book list and imports persist; duplicate imports preserve read marks',async()=>{
+ const {create,state}=setup();
+ let api=create();
+ const original=state();
+ for(const actor of [undefined,102,'101'])for(const action of ['list','import','setRead'])
+  await assert.rejects(api(actor,{action,text:'Книга',id:'1',read:true}),/только владельцу/);
+ assert.deepEqual(state(),original);
+ assert.deepEqual(await api(101,{action:'list'}),{books:[]});
+ let result=await api(101,{action:'import',text:'• Первая книга\r\n\r\n2. Вторая книга\nПЕРВАЯ КНИГА'});
+ assert.equal(result.added,2);assert.equal(result.duplicates,1);
+ assert.deepEqual(result.books.map(x=>[x.title,x.read]),[['Первая книга',false],['Вторая книга',false]]);
+ api=create();
+ await api(101,{action:'setRead',id:result.books[0].id,read:true});
+ result=await api(101,{action:'import',text:' первая   книга \nТретья книга'});
+ assert.equal(result.added,1);
+ assert.deepEqual(result.books.map(x=>x.read),[true,false,false]);
+ api=create();
+ assert.deepEqual((await api(101,{action:'list'})).books,result.books);
+ await api(101,{action:'setRead',id:result.books[0].id,read:false});
+ assert.deepEqual((await api(101,{action:'list'})).books.map(x=>x.read),[false,false,false]);
+ assert.deepEqual(state().calories,original.calories);assert.deepEqual(state().items,original.items);
+});
+test('failed and duplicate imports are safe, not a way to rewrite a list',async()=>{
+ const {create,state}=setup();
+ const api=create();
+ for(const text of [null,'','\n','т'.repeat(181),'\u202eпроверка','•',Array(101).fill('книга').join('\n')])
+  await assert.rejects(api(101,{action:'import',text}));
+ for(const read of [null,'false',1])await assert.rejects(api(101,{action:'setRead',id:'1',read}));
+ await assert.rejects(api(101,{action:'setRead',id:'1',read:true}),/не найдена/);
+ assert.equal(state().readingList,undefined);
+ const result=await api(101,{action:'import',text:'Семён\nСемен'});
+ assert.equal(result.duplicates,1);
+});
