@@ -19,12 +19,18 @@ export const bold=s=>'<b>'+html(s)+'</b>';
 export const italic=s=>'<i>'+html(s)+'</i>';
 export const greetingTone='Церемониться с вами не буду. К вашим задачам отношусь так, будто от них зависят наши жизни. Того же требую и от вас.';
 export const when=(n)=>{if(!n)return 'Назначить дедлайн';const [d,t]=local(n).split('T');return d.split('-').reverse().join('.')+' в '+t;};
-export const taskText=(f,categories=cats)=>{
- if(f.delegated)return 'Поручение: '+f.title+'\nСрок: '+when(f.due);
+const taskDetails=(f,categories=cats)=>{
+ if(f.delegated)return 'Срок: '+when(f.due);
  const rule=ruleFor(f);
  const cadence=rule?[repeats[f.repeat],f.repeat==='weekly'?weekdayNames[rule.weekday]:f.repeat==='monthly'?rule.monthDay+'-е число':null,'до '+rule.time].filter(Boolean).join(' · '):null;
- return ['Задача: '+f.title,'Категория: '+(categories[f.category]??'Личное'),'Важность: '+levels[f.priority],(rule?'Ближайший срок: ':'Срок: ')+when(f.due),...(cadence?['Повтор: '+cadence]:[])].join('\n');
+ return ['Категория: '+(categories[f.category]??'Личное'),'Важность: '+levels[f.priority],(rule?'Ближайший срок: ':'Срок: ')+when(f.due),...(cadence?['Повтор: '+cadence]:[])].join('\n');
 };
+export const taskText=(f,categories)=> (f.delegated?'Поручение: ':'Задача: ')+f.title+'\n'+taskDetails(f,categories);
+export const reminderText=(f,categories,icon,voice,timing)=>[
+ italic(icon+' ('+voice+')'),
+ bold(simple(f.title).toLocaleUpperCase('ru')),
+ (f.delegated?'Поручение':'Напоминание')+' · '+timing+'\n'+italic(taskDetails(f,categories))
+].join('\n\n');
 export const compose=(speech,details,after)=>[bold(speech),details&&italic(details),after&&bold(after)].filter(Boolean).join('\n\n\n');
 export const doneKey=(item)=>({text:'✓ Выполнено',callback_data:'done:'+item.id+':'+item.occ});
 export const actionLink=(text,route)=>{

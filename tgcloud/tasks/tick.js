@@ -4,15 +4,15 @@ import { activeAccounts } from '../lib/access.js';
 import { delegationDirectory } from '../lib/directory.js';
 import { mutate, read } from '../lib/storage.js';
 import { local, quiet, reminder, userCategories, categoryGoals, goalProgress, goalValue } from '../lib/core.js';
-import { kb, appButton, digest, reminderKeyboard, missedMoveLine, bold, compose, taskText, italic } from '../lib/messages.js';
+import { kb, appButton, digest, reminderKeyboard, missedMoveLine, bold, compose, reminderText, italic } from '../lib/messages.js';
 import { reminderLine } from '../lib/reminder-voice.js';
-const releaseId='reading-section-v35';
+const releaseId='readable-reminders-v36';
 const releaseNews=[
  'В «Ближайших» дни сворачиваются, а категории теперь в компактном списке. Обучение показывает, как открыть категорию.',
  'В настройках три темы: «Светлая», «Тёмная» и жёлто-красная «Аркада».',
  'Новые подписи задач: «Простая», «Важная», «Паническая» и «Просрочка».',
  'Поручения от владельца выделены чёрно-белым. В «Поручениях» владелец назначает их, а исполнители видят только свои.',
- 'В напоминаниях реплика Олега идёт первой. Тон по-прежнему строже к дедлайну, но без мата и оскорблений.',
+ 'В напоминаниях название задачи выделено жирным капсом, а реплика Олега вынесена в скобки.',
  'В меню появился отдельный раздел для списка книг и отметок о прочитанном (для владельца).',
  'Распознанная категория теперь записывается отдельно и не дублируется в названии задачи.',
  'В категориях появились измеримые цели. Например, было 25 мин, сейчас 20 мин, цель — 15 мин. Прогресс виден в вечернем сообщении.'
@@ -105,12 +105,10 @@ async function tickUser(input,user,now,people){
   await once(user,ev.id,now,live=>{
    const t=live.items.find(x=>x.id===item.id);
    if(!t||reminder(t,now)?.id!==ev.id)return null;
-   const kind=t.delegated?'Поручение':'Напоминание';
    const timing=ev.late?'ПРОСРОЧКА':'за '+ev.label;
    const icon=ev.late?'🚨':ev.lead<=15?'⏰':t.priority==='red'||ev.lead<=60?'⚠️':t.priority==='yellow'?'🔔':'⏳';
    const voice=user===OWNER?(t.lastMissedDue!=null&&!ev.late?missedMoveLine(t)+' '+reminderLine(t,ev):reminderLine(t,ev)):ev.late?'Задача ещё открыта. Отметьте её, когда закончите.':'Проверьте, всё ли идёт по плану.';
-   const details=taskText(t,userCategories(live,user===OWNER));
-   const text=bold(icon+' '+voice)+'\n\n'+bold(kind+' · '+timing)+'\n'+italic(details);
+   const text=reminderText(t,userCategories(live,user===OWNER),icon,voice,timing);
    return {text,reply_markup:reminderKeyboard(t,now)};
   });
  }

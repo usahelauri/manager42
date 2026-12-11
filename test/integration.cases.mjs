@@ -8,7 +8,7 @@ const {default:callback}=await import('../tgcloud/handlers/callback_query.js');
 const {default:app}=await import('../tgcloud/endpoints/tasks.js');
 const {default:tick}=await import('../tgcloud/tasks/tick.js');
 const {parseLocal}=await import('../tgcloud/lib/core.js');
-const {bold}=await import('../tgcloud/lib/messages.js');
+const {bold,italic,reminderText}=await import('../tgcloud/lib/messages.js');
 const owner=314159, ctx={initData:{user:{id:owner}}}, chat={id:owner,type:'private'};
 const click=(data)=>callback({id:'cb',from:{id:owner},message:{chat,message_id:7},data});
 test('bot drafts require confirmation, repeat callback does not duplicate, app edits and completes, nonowner denied',async()=>{
@@ -108,10 +108,10 @@ test('private scheduled reminders escalate by priority and rotate after the dead
    const out=sent.slice(before);
    assert.equal(out.length,3);
    for(const t of items){
-    const m=out.find(m=>m.text.includes(t.title));
+    const m=out.find(m=>m.text.includes(bold(t.title.toUpperCase())));
     const emoji=lead===15?'⏰':t.priority==='red'||lead===60?'⚠️':t.priority==='yellow'?'🔔':'⏳';
-    assert.equal(firstLine(m),bold(emoji+' '+reminderLine(t,{lead})));
-    assert.match(m.text,/^<b>[^\n]*<\/b>\n\n<b>Напоминание · за [^\n]+<\/b>\n<i>Задача: /u);
+    assert.equal(firstLine(m),italic(emoji+' ('+reminderLine(t,{lead})+')'));
+    assert.match(m.text,/^<i>[^\n]*<\/i>\n\n<b>[^\n]*<\/b>\n\nНапоминание · за [^\n]+\n<i>Категория: /u);
     assert.equal(m.parse_mode,'HTML');
     assert.equal(m.reply_markup.inline_keyboard[0][0].callback_data,'done:'+t.id+':1');
     assert.equal(m.chat_id,owner);
@@ -120,17 +120,17 @@ test('private scheduled reminders escalate by priority and rotate after the dead
   }
   Date.now=()=>due;
   await tick({});
-  const prior=new Map(items.map(t=>[t.id,firstLine(sent.slice(-3).find(m=>m.text.includes(t.title)))]));
+  const prior=new Map(items.map(t=>[t.id,firstLine(sent.slice(-3).find(m=>m.text.includes(bold(t.title.toUpperCase()))))]));
   await click('done:'+items[0].id+':1');
   Date.now=()=>due+3600000;
   let before=sent.length;
   await tick({});
   assert.equal(sent.length-before,2);
-  assert.ok(sent.slice(before).every(m=>!m.text.includes(items[0].title)));
+  assert.ok(sent.slice(before).every(m=>!m.text.includes(bold(items[0].title.toUpperCase()))));
   for(const t of items.slice(1)){
-   const m=sent.slice(before).find(m=>m.text.includes(t.title));
+   const m=sent.slice(before).find(m=>m.text.includes(bold(t.title.toUpperCase())));
    assert.match(m.text,/ПРОСРОЧКА/);
-   assert.match(firstLine(m),/^<b>🚨 /u);
+   assert.match(firstLine(m),/^<i>🚨 \(/u);
    assert.notEqual(firstLine(m),prior.get(t.id));
   }
  }finally{Date.now=old;}
@@ -168,10 +168,10 @@ test('allowlisted accounts do not share tasks, drafts, categories, theme, onboar
   assert.deepEqual(o.items.map(t=>t.title),['Личное владельца']);
   assert.equal(o.categories[cat],undefined);assert.equal(o.theme,'neutral');assert.equal(o.tutorialDone,false);
   await tick({});
-  const alerts=sent.filter(m=>m.text.includes('<b>Напоминание ·'));
+  const alerts=sent.filter(m=>m.text.includes('Напоминание ·'));
   assert.equal(alerts.length,2);
-  assert.match(alerts.find(m=>m.chat_id===owner).text,/Личное владельца/);
-  assert.match(alerts.find(m=>m.chat_id===guest).text,/Личное гостя/);
+  assert.match(alerts.find(m=>m.chat_id===owner).text,/ЛИЧНОЕ ВЛАДЕЛЬЦА/);
+  assert.match(alerts.find(m=>m.chat_id===guest).text,/ЛИЧНОЕ ГОСТЯ/);
   await app({action:'done',id:g.items[0].id,occ:g.items[0].occ},guestCtx);
   assert.equal((await app({action:'list'},ctx)).items[0].done,false);
  }finally{Date.now=old;}
@@ -452,4 +452,13 @@ test('measurable category goals keep stable ownership, handle decrease and appea
   assert.deepEqual((await app({action:'list'},ctx)).goals,{});
   assert.equal((await app({action:'list'},ctx)).items.length,1);
  }finally{Date.now=old;}
+});
+
+test('reminders emphasize the title only, preserving metadata and escaping text',()=>{
+ const t={title:'Купить ёлку <3 & гирлянду',category:'custom',priority:'yellow',repeat:'none',due:parseLocal('2026-12-11T18:00')};
+ const msg=reminderText(t,{custom:'Дела & дом'},'⏳','Сверь <срок>','за 6 часов');
+ assert.equal(msg,italic('⏳ (Сверь <срок>)')+'\n\n<b>КУПИТЬ ЁЛКУ &lt;3 &amp; ГИРЛЯНДУ</b>\n\nНапоминание · за 6 часов\n<i>Категория: Дела &amp; дом\nВажность: Важная\nСрок: 11.12.2026 в 18:00</i>');
+ const delegated=reminderText({...t,delegated:true},{},'🚨','Срок вышел','ПРОСРОЧКА');
+ assert.match(delegated,/Поручение · ПРОСРОЧКА/);
+ assert.doesNotMatch(delegated,/Категория:|Важность:/);
 });
