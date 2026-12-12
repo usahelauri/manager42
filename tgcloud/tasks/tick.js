@@ -6,17 +6,11 @@ import { mutate, read } from '../lib/storage.js';
 import { local, quiet, reminder, userCategories, categoryGoals, goalProgress, goalValue } from '../lib/core.js';
 import { kb, appButton, digest, reminderKeyboard, missedMoveLine, bold, compose, reminderText, italic } from '../lib/messages.js';
 import { reminderLine } from '../lib/reminder-voice.js';
-const releaseId='readable-reminders-v36';
-const releaseNews=[
- 'В «Ближайших» дни сворачиваются, а категории теперь в компактном списке. Обучение показывает, как открыть категорию.',
- 'В настройках три темы: «Светлая», «Тёмная» и жёлто-красная «Аркада».',
- 'Новые подписи задач: «Простая», «Важная», «Паническая» и «Просрочка».',
- 'Поручения от владельца выделены чёрно-белым. В «Поручениях» владелец назначает их, а исполнители видят только свои.',
- 'В напоминаниях название задачи выделено жирным капсом, а реплика Олега вынесена в скобки.',
- 'В меню появился отдельный раздел для списка книг и отметок о прочитанном (для владельца).',
- 'Распознанная категория теперь записывается отдельно и не дублируется в названии задачи.',
- 'В категориях появились измеримые цели. Например, было 25 мин, сейчас 20 мин, цель — 15 мин. Прогресс виден в вечернем сообщении.'
-].join('\n• ');
+// These are announcements, not deployment versions. Only add genuinely new
+// copy under a new ID, with a limited delivery window in the morning digest.
+const morningAnnouncements=[
+ {id:'digest-news-once',from:'2026-12-13',through:'2026-12-15',text:'«Что нового» теперь появляется в утренней сводке только один раз для каждого обновления.'},
+];
 const nightPrompt='Какие задачи поставим, чтобы в ближайшее время получить новые результаты?';
 function eveningText(state,legacy){
  const entries=Object.entries(categoryGoals(state,legacy)), categories=userCategories(state,legacy);
@@ -46,11 +40,11 @@ async function once(user,key,now,make){
   return spec;
  });
  if(!send)return;
- const {release,...payload}=send;
+ const {announcements,...payload}=send;
  try{await api.sendMessage({chat_id:user,parse_mode:'HTML',...payload});}
  catch(e){
   // Retry only explicit Telegram flood-control refusals. Ambiguous failures could have delivered.
-  if(e?.parameters?.retry_after)await mutate(user,d=>{delete d.delivered[key];if(release&&d.lastReleaseDigest===release)delete d.lastReleaseDigest;});
+  if(e?.parameters?.retry_after)await mutate(user,d=>{delete d.delivered[key];for(const id of announcements??[])if(d.morningNewsSent?.[id]===now)delete d.morningNewsSent[id];});
   console.error('Notification delivery failed',e?.error_code??'transport');
  }
 }
@@ -88,12 +82,17 @@ async function tickUser(input,user,now,people){
  const h=Number(hm.slice(0,2)), minute=Number(hm.slice(3)), mins=60*h+minute;
  const button=appButton(), plan=appButton(true);
  if(input?.daily==='morning'||(mins>=540&&mins<545))await once(user,'morning:'+day,now,live=>{
-  let release;
-  const block=live.lastReleaseDigest===releaseId?'':'\n\n'+bold('Что нового')+'\n'+bold('• '+releaseNews);
-  let rows=12,text=digest(live,now,rows)+block;
-  while(text.length>4096&&rows>2){rows-=2;text=digest(live,now,rows)+block;}
-  if(block&&text.length<=4096)live.lastReleaseDigest=release=releaseId;
-  return {text,release,...(button?{reply_markup:kb([button])}:{})};
+  const pending=morningAnnouncements.filter(n=>n.from<=day&&day<=n.through&&!Object.hasOwn(live.morningNewsSent??{},n.id));
+  const block=pending.length?'\n\n'+bold('Что нового')+'\n'+pending.map(n=>bold('• '+n.text)).join('\n'):'';
+  let rows=12, planText=digest(live,now,rows);
+  while(planText.length+block.length>4096&&rows>2){rows-=2;planText=digest(live,now,rows);}
+  let announcements;
+  if(block&&planText.length+block.length<=4096){
+   planText+=block;
+   announcements=pending.map(n=>n.id);
+   for(const id of announcements)(live.morningNewsSent??={})[id]=now;
+  }
+  return {text:planText,announcements,...(button?{reply_markup:kb([button])}:{})};
  });
  if(input?.daily==='evening'||(mins>=1290&&mins<1295))await once(user,'evening:'+day,now,live=>({text:eveningText(live,user===OWNER),...(plan?{reply_markup:kb([plan])}:{})}));
  if(input?.daily)return;

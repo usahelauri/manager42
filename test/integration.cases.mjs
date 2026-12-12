@@ -319,14 +319,14 @@ test('draft edit deep link is private, prefilled and saves the corrected task ex
   await assert.rejects(app({action:'getDraft',id},ctx),/черновик уже закрыт/);
  } finally {Date.now=old;}
 });
-test('weekly rule survives an edit; update is bundled once with morning digest',async()=>{
+test('weekly rule survives an edit; a retired announcement is not sent',async()=>{
  reset();const old=Date.now;
  try{
   Date.now=()=>parseLocal('2026-12-11T08:55');
   let d=await app({action:'create',nonce:'rule-without-date',task:{title:'Проверить склад',category:'personal',priority:'green',repeat:'weekly',rule:{time:'22:00',weekday:5}}},ctx);
   let t=d.items[0];assert.equal(t.due,parseLocal('2026-12-11T22:00'));
   Date.now=()=>parseLocal('2026-12-11T09:00');await tick({daily:'morning'});await tick({daily:'morning'});
-  assert.equal(sent.length,1);assert.match(sent[0].text,/План на 11\.12/);assert.match(sent[0].text,/Что нового/);
+  assert.equal(sent.length,1);assert.match(sent[0].text,/План на 11\.12/);assert.doesNotMatch(sent[0].text,/Что нового/);
   Date.now=()=>parseLocal('2026-12-11T21:00');await tick({daily:'evening'});
   assert.doesNotMatch(sent.at(-1).text,/Что нового/);
   d=await app({action:'edit',id:t.id,occ:t.occ,rev:t.rev,task:{title:'Проверить склад и лёд',category:'personal',priority:'green',repeat:'weekly',rule:{time:'22:00',weekday:5}}},ctx);
@@ -461,4 +461,34 @@ test('reminders emphasize the title only, preserving metadata and escaping text'
  const delegated=reminderText({...t,delegated:true},{},'🚨','Срок вышел','ПРОСРОЧКА');
  assert.match(delegated,/Поручение · ПРОСРОЧКА/);
  assert.doesNotMatch(delegated,/Категория:|Важность:/);
+});
+
+test('morning news is once per account across calendar days, and expires',async()=>{
+ reset();
+ const {mutate,read}=await import('../tgcloud/lib/storage.js');
+ const guest=271828, other=1234567, old=Date.now;
+ try{
+  await mutate(owner,d=>{d.enabled=true;d.invitedGuestIds=[guest,other];d.lastReleaseDigest='readable-reminders-v36';});
+  const morning=async date=>{Date.now=()=>parseLocal(date+'T09:00');await Promise.all([tick({}),tick({})]);};
+  await morning('2026-12-12');
+  assert.equal(sent.length,1);
+  assert.doesNotMatch(sent[0].text,/Что нового/);
+  await morning('2026-12-13');
+  await mutate(guest,d=>{d.enabled=true;});
+  await morning('2026-12-14');
+  await morning('2026-12-15');
+  await mutate(other,d=>{d.enabled=true;});
+  await morning('2026-12-16');
+  const news=sent.filter(m=>m.text.includes('Что нового'));
+  assert.equal(news.length,2);
+  assert.deepEqual(news.map(m=>m.chat_id),[owner,guest]);
+  for(const item of news){
+   assert.match(item.text,/только один раз/);
+   assert.doesNotMatch(item.text,/Аркада|измеримые цели|список книг/);
+   assert.equal(Object.hasOwn(item,'announcements'),false);
+  }
+  assert.equal(Object.keys((await read(owner)).morningNewsSent).length,1);
+  assert.equal(sent.filter(m=>m.chat_id===owner&&m.text.includes('План на')).length,5);
+  assert.equal(sent.filter(m=>m.chat_id===other&&m.text.includes('План на')).length,1);
+ }finally{Date.now=old;}
 });
