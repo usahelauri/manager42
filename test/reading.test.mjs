@@ -41,3 +41,14 @@ test('failed and duplicate imports are safe, not a way to rewrite a list',async(
  const result=await api(101,{action:'import',text:'Семён\nСемен'});
  assert.equal(result.duplicates,1);
 });
+test('a large personal catalogue can be imported in batches without resetting existing marks',async()=>{
+ const {create}=setup();
+ const api=create();
+ let r=await api(101,{action:'import',text:'Исходная книга'});
+ await api(101,{action:'setRead',id:r.books[0].id,read:true});
+ for(let i=0;i<8;i++)r=await api(101,{action:'import',text:Array.from({length:100},(_,j)=>'Книга № '+(i*100+j)).join('\n')});
+ assert.equal(r.books.length,801);
+ assert.equal(r.books[0].read,true);
+ await assert.rejects(api(101,{action:'import',text:'Новый том'+'а'.repeat(181)}));
+ assert.equal((await api(101,{action:'list'})).books.length,801);
+});

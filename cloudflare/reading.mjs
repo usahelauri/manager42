@@ -2,7 +2,7 @@ export class ReadingError extends Error{}
 const bad=text=>{throw new ReadingError(text);};
 const empty=()=>({books:[],seq:0});
 const reading=state=>state.readingList??empty();
-const maxBooks=500,maxBatch=100,maxTitle=180;
+const maxBooks=1000,maxBatch=100,maxTitle=180;
 function keyOf(title){return title.toLocaleLowerCase('ru-RU').replaceAll('ё','е');}
 function inputTitles(input){
  if(typeof input.text!=='string'||input.text.length>30000)bad('Вставьте список книг, по одному названию на строку.');

@@ -7,7 +7,7 @@ export function createReading(initData){
  const body=el('div',null,'cal-content'),notice=el('p',null,'cal-error'),status=el('p',null,'cal-muted');
  notice.setAttribute('role','alert');status.setAttribute('role','status');
  panel.append(head,body,notice,status);d.append(panel);document.body.append(d);
- let books=[],pending=false,filter='all';
+ let books=[],pending=false,filter='all',visible=60;
  async function call(input){
   const res=await fetch('/api/reading',{method:'POST',headers:{'Content-Type':'application/json'},cache:'no-store',body:JSON.stringify({initData,input})});
   const data=await res.json();
@@ -39,16 +39,35 @@ export function createReading(initData){
    names=el('textarea'),controls=el('div',null,'cal-actions'),save=el('button','Добавить в список','primary');
   names.rows=6;names.required=true;names.maxLength=30000;names.placeholder='По одному названию на строку';
   label.append(names);save.type='submit';controls.append(save,button('Отмена',()=>{if(!pending)render();}));
-  form.append(label,el('p','Можно вставить до 100 названий. Уже добавленные книги и отметки останутся на месте.','cal-muted'),controls);
+  const fileLabel=el('label','Или выберите текстовый список (.txt)');
+  const file=el('input'); file.type='file';file.accept='.txt,text/plain';fileLabel.append(file);
+  file.onchange=async()=>{
+   const selected=file.files[0];if(!selected)return;
+   if(selected.size>500000){notice.textContent='Выберите текстовый файл не больше 500 КБ.';file.value='';return;}
+   save.disabled=true;
+   try{names.value=(await selected.text()).replace(/^\uFEFF/u,'');notice.textContent='';}
+   catch{notice.textContent='Не удалось прочитать файл.';}
+   finally{save.disabled=false;}
+  };
+  names.maxLength=182000;
+  form.append(label,fileLabel,el('p','По одному названию на строку. Уже добавленные книги и отметки останутся на месте.','cal-muted'),controls);
   body.append(form);body.querySelector('[data-reading-add]').hidden=true;
   names.focus();
   form.onsubmit=async e=>{
    e.preventDefault();if(pending)return;
    pending=save.disabled=true;notice.textContent='';
    try{
-    const data=await call({action:'import',text:names.value});
-    books=data.books;filter='all';render();body.querySelector('[data-reading-add]').focus();
-    status.textContent=data.duplicates?'Добавлено: '+data.added+'. Уже в списке: '+data.duplicates+'.':'Добавлено: '+data.added+'.';
+    const lines=names.value.normalize('NFC').split(/\r?\n/u).map(x=>x.trim()).filter(Boolean);
+    if(!lines.length||lines.length>1000||lines.some(x=>x.length>180||!/[\p{L}\p{N}]/u.test(x)||/[\u0000-\u001f\u007f\u202a-\u202e\u2066-\u2069]/u.test(x)))
+     throw Error('Проверьте список: от 1 до 1000 названий, до 180 символов на строку.');
+    let added=0,duplicates=0;
+    for(let i=0;i<lines.length;i+=100){
+     const data=await call({action:'import',text:lines.slice(i,i+100).join('\n')});
+     books=data.books;added+=data.added;duplicates+=data.duplicates;
+     status.textContent='Импорт: '+Math.min(i+100,lines.length)+' из '+lines.length+'.';
+    }
+    filter='all';visible=60;render();body.querySelector('[data-reading-add]').focus();
+    status.textContent='Добавлено: '+added+'.'+(duplicates?' Уже в списке: '+duplicates+'.':'');
    }catch(e){notice.textContent=e.message;}
    finally{pending=save.disabled=false;}
   };
@@ -58,11 +77,11 @@ export function createReading(initData){
   const rows=el('ul',null,'reading-list'),tabs=el('div',null,'reading-filters');
   tabs.setAttribute('role','group');tabs.setAttribute('aria-label','Фильтр книг');
   for(const [id,title] of [['all','Все'],['todo','К прочтению'],['read','Прочитано']]){
-   const b=button(title,()=>{if(pending)return;filter=id;render();body.querySelector('[aria-pressed=true]')?.focus();});
+   const b=button(title,()=>{if(pending)return;filter=id;visible=60;render();body.querySelector('[aria-pressed=true]')?.focus();});
    b.setAttribute('aria-pressed',String(filter===id));tabs.append(b);
   }
-  for(const book of books){
-   if(filter!=='all'&&(filter==='read')!==book.read)continue;
+  const matching=books.filter(book=>filter==='all'||(filter==='read')===book.read);
+  for(const book of matching.slice(0,visible)){
    const row=el('li'),label=el('label',null,'cal-row reading-row'),check=el('input');
    check.type='checkbox';check.checked=book.read;check.value=book.id;
    check.setAttribute('aria-label','Прочитано: '+book.title);
@@ -71,7 +90,9 @@ export function createReading(initData){
   }
   const add=button('＋ Добавить книги',addForm,'primary');add.dataset.readingAdd='';
   body.replaceChildren(el('p','Прочитано: '+complete+' из '+books.length,'cal-muted'),tabs,
-   rows.childElementCount?rows:el('p',books.length?'В этом списке пока нет книг.':'Добавьте книги, которые хотите прочитать.','cal-muted'),add);
+   rows.childElementCount?rows:el('p',books.length?'В этом списке пока нет книг.':'Добавьте книги, которые хотите прочитать.','cal-muted'));
+  if(visible<matching.length)body.append(button('Показать ещё',()=>{if(!pending){visible+=60;render();}}));
+  body.append(add);
  }
  return ()=>{if(!d.open)d.showModal();void load();};
 }
