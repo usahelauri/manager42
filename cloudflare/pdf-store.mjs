@@ -1,6 +1,6 @@
 import {isBookId,shaHex} from './epub-store.mjs';
 export const PDF_CHUNK=1024*1024;
-const MAX=288*PDF_CHUNK,LIMIT=2560*PDF_CHUNK;
+const MAX=288*PDF_CHUNK,LIMIT=2880*PDF_CHUNK;
 const key=(id,i)=>'pdf:'+id+':'+i;
 const headers={'Cache-Control':'private, no-store','X-Content-Type-Options':'nosniff'};
 const json=(data,status=200)=>Response.json(data,{status,headers});
