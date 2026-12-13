@@ -25,12 +25,14 @@ test('catalogue shows categories first, then filtered books, preserving original
    {title:'#Родители. Практические советы для семьи',id:'a',size:243},
    {title:'Лидерство и команда',id:'b',size:51_000_000}
   ]});
+  if(input.action==='recordOpened')return Response.json({books:[{id:'7',read:false}]});
   return new Response('book bytes');
  });
  globalThis.document={body,createElement:tag=>new Element(tag)};
  try{
-  let opened;
-  await createPrivateLibrary('local fixture',async (b,name)=>{opened=[await b.text(),name];})();
+  let opened, openedList, success=true;
+  const library=createPrivateLibrary('local fixture',async (b,name)=>{opened=[await b.text(),name];return {opened:success};},{onOpened:books=>{openedList=books;}});
+  await library.open();
   const button=s=>find(body,e=>e.tag==='button'&&e.textContent.startsWith(s));
   assert.match(body.textContent,/Выберите категорию/);
   assert.doesNotMatch(body.textContent,/Лидерство и команда|Практические советы|Отправить/);
@@ -45,6 +47,11 @@ test('catalogue shows categories first, then filtered books, preserving original
   assert.equal(button('Лидерство и команда'),undefined);
   await book.onclick();
   assert.deepEqual(opened,['book bytes','#Родители. Практические советы для семьи.epub']);
+  assert.deepEqual(calls.at(-1),{action:'recordOpened',id:'a',format:'epub'});
+  assert.deepEqual(openedList,[{id:'7',read:false}]);
+  success=false;
+  await book.onclick();
+  assert.equal(calls.at(-1).action,'open','An unopened book is not recorded');
   assert.equal(calls.some(c=>c.action==='sendFile'),false);
   await button('Отправить').onclick();
   assert.deepEqual(calls.at(-1),{action:'sendFile',id:'a',format:'epub'});

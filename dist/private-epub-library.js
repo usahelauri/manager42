@@ -1,5 +1,5 @@
 import {bookKey,bookTopics,topicFor} from './reading-topics.js?v=1';
-import {openPrivatePdf} from './private-pdf-reader.js?v=2';
+import {openPrivatePdf} from './private-pdf-reader.js?v=3';
 const make=(tag,text,cls)=>{const a=document.createElement(tag);if(text!=null)a.textContent=text;if(cls)a.className=cls;return a;};
 const button=(text,action,cls='minor')=>{const b=make('button',text,cls);b.type='button';b.onclick=action;return b;};
 export function catalogBookTitle(value){
@@ -8,7 +8,7 @@ export function catalogBookTitle(value){
  const parts=full.split(/\.\s+(?=\p{Lu})|\s+[—–]\s+/u,2);
  return parts.length>1&&parts[0].length>=6?parts[0]:full;
 }
-export function createPrivateLibrary(initData,openBlob,{openEpub,openDisk,scope=''}={}){
+export function createPrivateLibrary(initData,openBlob,{openEpub,openDisk,scope='',onOpened}={}){
  const dialog=make('dialog',null,'cal-dialog disk-reader'),panel=make('div',null,'panel cal-panel');
  const header=make('header'),h=make('h2','Библиотека Олега'),close=button('×',()=>dialog.close(),'close');
  h.id='private-library-title';dialog.setAttribute('aria-labelledby',h.id);close.setAttribute('aria-label','Закрыть');header.append(h,close);
@@ -31,6 +31,22 @@ export function createPrivateLibrary(initData,openBlob,{openEpub,openDisk,scope=
    throw Error(message);
   }
   return binary==='range'?res.arrayBuffer():binary?res.blob():res.json();
+ }
+ async function openBook(entry,active=()=>true){
+  if(busy)return;
+  busy=true;
+  try{
+   const format=entry.format==='pdf'?'pdf':'epub';
+   let opened=false;
+   if(format==='pdf'){
+    if(active())opened=await openPrivatePdf(entry,(start,end,signal)=>call({action:'pdfRange',id:entry.id,start,end},'range',signal),call,scope);
+   }else{
+    const bytes=await call({action:'open',id:entry.id},true);
+    if(active())opened=(await openBlob(bytes,entry.title+'.epub'))?.opened;
+   }
+   if(opened&&onOpened)onOpened((await call({action:'recordOpened',id:entry.id,format})).books);
+   return !!opened;
+  }finally{busy=false;}
  }
  function render(){
   const counts=new Map();
@@ -64,16 +80,10 @@ export function createPrivateLibrary(initData,openBlob,{openEpub,openDisk,scope=
    function add(){
     for(const entry of items.slice(end,end+60)){
      const b=button('',async()=>{
-      if(busy)return;busy=b.disabled=true;status.textContent='Открываю книгу…';
-      try{
-       if(entry.format==='pdf'){
-        if(dialog.open)await openPrivatePdf(entry,(start,end,signal)=>call({action:'pdfRange',id:entry.id,start,end},'range',signal),call,scope);
-       }else{
-        const bytes=await call({action:'open',id:entry.id},true);
-        if(dialog.open)await openBlob(bytes,entry.title+'.epub');
-       }
-       status.textContent='';
-      }catch(e){status.textContent=e.message;}finally{busy=b.disabled=false;}
+      if(busy)return;b.disabled=true;status.textContent='Открываю книгу…';
+      try{await openBook(entry,()=>dialog.open);status.textContent='';}
+      catch(e){status.textContent=e.message;}
+      finally{b.disabled=false;}
      },'minor reading-shelf');
      b.append(make('span',catalogBookTitle(entry.title),'reading-catalog-title'));
      b.title=entry.title;
@@ -98,9 +108,10 @@ export function createPrivateLibrary(initData,openBlob,{openEpub,openDisk,scope=
   }
   categories();
  }
- return async ()=>{
+ async function open(){
   if(dialog.open)return;sources.open=false;dialog.showModal();status.textContent='Открываю библиотеку…';
   try{const result=await call({action:'list'});entries=result.books.sort((a,b)=>a.title.localeCompare(b.title,'ru'));render();status.textContent='';}
   catch(e){status.textContent=e.message;}
- };
+ }
+ return {open,openBook};
 }

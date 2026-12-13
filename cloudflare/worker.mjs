@@ -44,7 +44,7 @@ async function weekly(now){
 export default {
  async fetch(req,env,ctx){
   const path=new URL(req.url).pathname;
-  if(path==='/health')return json({service:'oleg',release:'library-titles-v53',voiceConfigured:Boolean(env.AI),configured:Boolean(OWNER&&env.OLEG_BOT_TOKEN&&env.OLEG_WEBHOOK_SECRET)});
+  if(path==='/health')return json({service:'oleg',release:'reading-queue-v54',voiceConfigured:Boolean(env.AI),configured:Boolean(OWNER&&env.OLEG_BOT_TOKEN&&env.OLEG_WEBHOOK_SECRET)});
   if(path==='/api/reading-import'||path==='/api/reading-pdf-import'){
    const key=req.headers.get('X-Oleg-Epub-Key');
    if(req.method!=='PUT'||!OWNER||Date.now()>deadline||!key||!/^[a-f0-9]{64}$/.test(key)||!secureEqual(await shaHex(new TextEncoder().encode(key)),digest))return error('Доступ запрещён.',403);
@@ -83,6 +83,14 @@ export default {
     }
 
     if(body?.input?.action==='open'&&isBookId(body.input.id))return epubLibrary(account,{id:body.input.id});
+    if(body?.input?.action==='recordOpened'&&isBookId(body.input.id)&&['pdf','epub'].includes(body.input.format)){
+     const {id,format}=body.input;
+     const catalog=await (format==='pdf'?pdfLibrary(account):epubLibrary(account));
+     if(!catalog.ok)return catalog;
+     const book=(await catalog.json()).books.find(b=>b.id===id);
+     if(!book)return error('Книга не найдена в библиотеке.',404);
+     return json(await reading(actor,{action:'recordOpened',book:{...book,format}}));
+    }
     if(body?.input?.action==='sendFile')return json(await requestBookDocument({actor,account,input:body.input,
      list:(owner,format)=>format==='pdf'?pdfLibrary(owner):epubLibrary(owner),
      open:(owner,format,id)=>format==='pdf'?pdfLibrary(owner,{id,document:1}):epubLibrary(owner,{id}),send:sendBookDocument}));
@@ -98,6 +106,7 @@ export default {
     const actor=(await verifiedUser(body?.initData,env.OLEG_BOT_TOKEN))?.id;
     if(!await hasAccess(actor))return error('Доступ по приглашению.',403);
     if(body?.input?.action==='getReaderProgress'||body?.input?.action==='setReaderProgress')return json(await readerProgress(actor,body.input));
+    if(body?.input?.action==='recordOpened')return error('Откройте книгу через библиотеку.',400);
     return json(await reading(actor,body?.input));
    }
    if(path==='/api/calories'){

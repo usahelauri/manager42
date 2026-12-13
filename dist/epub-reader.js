@@ -201,6 +201,7 @@ export function createEpubReader(rpc,account=''){
   else if(local&&(!remote||local.at>remote.at)){pending={id:epub.id,position:local};void flush();}
   session.lastAt=local?.at??0;
   await paint(local?.chapter??0,local,false,!local);
+  return book.d.open&&session===starting&&anchors.length>0;
  }
  let shelfTicket=0;
  async function renderShelf(){
@@ -252,8 +253,8 @@ export function createEpubReader(rpc,account=''){
    const meta={id:epub.id,title:epub.title,author:epub.author,lastOpened:prior?.lastOpened??0};
    const stored=await cache.add(meta,blob);
    if(shelf.d.open){await renderShelf();if(!stored)note.textContent='Копия доступна в этой сессии. Устройство не сохранило её.';}
-   if(readNow)await begin(epub,meta);
-   return meta;
+   const opened=readNow?await begin(epub,meta):false;
+   return {...meta,opened:!!opened};
   }finally{busy=false;file.disabled=false;}
  }
  file.onchange=async()=>{

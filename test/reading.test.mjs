@@ -85,3 +85,23 @@ test('invited readers cannot see or change another account’s reading list',asy
  assert.deepEqual(await api(103,{action:'list'}),{books:[]});
  await assert.rejects(api(104,{action:'list'}),/приглашённым/);
 });
+test('opened catalogue books link from the signed account queue without duplicate entries or resetting read marks',async()=>{
+ const state=new Map();
+ const api=makeReading({owner:101,canAccess:async id=>[101,102].includes(id),read:async id=>state.get(id)??{},mutate:async(id,fn)=>{
+  const data=structuredClone(state.get(id)??{});const out=fn(data);state.set(id,data);return out;
+ }});
+ const book={id:'a'.repeat(64),title:'#Книга о работе',format:'epub',size:1024};
+ const pdf={id:'b'.repeat(64),title:'Ещё одна книга',format:'pdf',size:2048};
+ await api(102,{action:'import',text:'Книга о работе'});
+ const result=await api(102,{action:'recordOpened',book});
+ assert.deepEqual(result.books,[{id:'1',title:'Книга о работе',read:false,libraryBook:book}]);
+ await api(102,{action:'setRead',id:'1',read:true});
+ const again=await api(102,{action:'recordOpened',book});
+ assert.equal(again.books.length,1);
+ assert.equal(again.books[0].read,true);
+ await api(102,{action:'recordOpened',book:pdf});
+ assert.deepEqual((await api(102,{action:'list'})).books[1],{id:'2',title:pdf.title,read:false,libraryBook:pdf});
+ assert.deepEqual(await api(101,{action:'list'}),{books:[]});
+ await assert.rejects(api(103,{action:'recordOpened',book}),/доступен/);
+ await assert.rejects(api(102,{action:'recordOpened',book:{...book,id:'not-a-book'}}),/не найдена/);
+});

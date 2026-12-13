@@ -17,11 +17,28 @@ function inputTitles(input){
   bad('Проверьте названия: до '+maxTitle+' символов на книгу.');
  return titles;
 }
-const snapshot=state=>({books:reading(state).books.map(({id,title,read,topic})=>({id,title,read,...(topic?{topic}:{})}))});
+const snapshot=state=>({books:reading(state).books.map(({id,title,read,topic,libraryBook})=>({id,title,read,...(topic?{topic}:{}),...(libraryBook?{libraryBook}:{})}))});
+const matchTitle=value=>keyOf(value).trim().replace(/^#+\s*/u,'').replace(/\s+/gu,' ');
 export function makeReading({owner,read,mutate,canAccess=async actor=>actor===owner}){
  return async function endpoint(actor,input){
   if(!owner||!Number.isSafeInteger(actor)||!await canAccess(actor))bad('Раздел доступен только владельцу или приглашённым участникам.');
   if(input?.action==='list')return snapshot(await read(actor));
+  if(input?.action==='recordOpened'){
+   const book=input.book;
+   if(!book||typeof book.id!=='string'||!/^[a-f0-9]{64}$/u.test(book.id)||!['epub','pdf'].includes(book.format)||
+     typeof book.title!=='string'||!/[\p{L}\p{N}]/u.test(book.title)||book.title.length>500||
+     !Number.isSafeInteger(book.size)||book.size<1)bad('Книга не найдена в библиотеке.');
+   return mutate(actor,state=>{
+    const list=state.readingList??=empty();
+    const libraryBook={id:book.id,format:book.format,title:book.title,size:book.size};
+    let entry=list.books.find(b=>b.libraryBook?.id===book.id&&b.libraryBook?.format===book.format);
+    entry??=list.books.find(b=>matchTitle(b.title)===matchTitle(book.title)&&!b.libraryBook);
+    if(entry){entry.libraryBook=libraryBook;return snapshot(state);}
+    if(list.books.length>=maxBooks)bad('В списке может быть не больше '+maxBooks+' книг.');
+    list.books.push({id:String(++list.seq),title:book.title,read:false,libraryBook});
+    return snapshot(state);
+   });
+  }
   if(input?.action==='import'){
    const titles=inputTitles(input);
    return mutate(actor,state=>{

@@ -35,6 +35,7 @@ export async function openPrivatePdf(entry,getRange,sync,account=''){
     try{localStorage.setItem(localKey,JSON.stringify(progress));}catch{}
     if(next<=1500)save=save.catch(()=>{}).then(()=>sync({action:'setReaderProgress',id:entry.id,position:progress})).catch(()=>{});
    }
+   return true;
   }catch(e){if(!closed&&seq===request&&e?.name!=='RenderingCancelledException')fail('Не удалось показать страницу PDF.');}
  }
  const prev=btn('‹',()=>show(page-1)),after=btn('›',()=>show(page+1)),smaller=btn('−',()=>{zoom=Math.max(.65,zoom-.2);show(page,false);}),bigger=btn('+',()=>{zoom=Math.min(3,zoom+.2);show(page,false);});
@@ -74,6 +75,6 @@ export async function openPrivatePdf(entry,getRange,sync,account=''){
   let local,remote;try{local=JSON.parse(localStorage.getItem(localKey));}catch{}
   try{remote=(await sync({action:'getReaderProgress',id:entry.id})).position;}catch{}
   const saved=(local?.at??0)>(remote?.at??0)?local:remote;
-  await show(Math.min(total,Math.max(1,(saved?.chapter??0)+1)),false);
+  return await show(Math.min(total,Math.max(1,(saved?.chapter??0)+1)),false);
  }catch{if(!closed&&status.textContent==='Открываю PDF…')fail('Не удалось открыть PDF. Попробуйте ещё раз.');}
 }

@@ -10,7 +10,7 @@ export function createReading(initData,scope=""){
  panel.append(head,body,notice,status);d.append(panel);document.body.append(d);
  let books=[],pending=false,filter='all',topic=null,query='',visible=60;
  let epubReader,disk,privateLibrary;
- const getEpubReader=()=>epubReader??=import('./epub-reader.js?v=3').then(m=>m.createEpubReader(call,scope)).catch(e=>{epubReader=null;throw e;});
+ const getEpubReader=()=>epubReader??=import('./epub-reader.js?v=4').then(m=>m.createEpubReader(call,scope)).catch(e=>{epubReader=null;throw e;});
  const openEpub=()=>getEpubReader().then(reader=>reader.open());
  const openDisk=()=>{
   disk??=import('./disk-epub.js?v=2').then(m=>m.createDiskEpub(initData,async(blob,name)=>(await getEpubReader()).importBlob(blob,name,{readNow:true}))).catch(e=>{disk=null;throw e;});
@@ -18,9 +18,12 @@ export function createReading(initData,scope=""){
  };
 
 
+ const getLibrary=()=>{
+  privateLibrary??=import('./private-epub-library.js?v=6').then(m=>m.createPrivateLibrary(initData,async(blob,name)=>(await getEpubReader()).importBlob(blob,name,{readNow:true}),{openEpub,openDisk,scope,onOpened:list=>{books=list;if(d.open&&!pending)render();}})).catch(e=>{privateLibrary=null;throw e;});
+  return privateLibrary;
+ };
  const openPrivateLibrary=()=>{
-  privateLibrary??=import('./private-epub-library.js?v=5').then(m=>m.createPrivateLibrary(initData,async(blob,name)=>(await getEpubReader()).importBlob(blob,name,{readNow:true}),{openEpub,openDisk,scope})).catch(e=>{privateLibrary=null;throw e;});
-  void privateLibrary.then(open=>open()).catch(()=>{notice.textContent='Не удалось открыть библиотеку.';});
+  void getLibrary().then(library=>library.open()).catch(()=>{notice.textContent='Не удалось открыть библиотеку.';});
  };
  async function call(input){
   const res=await fetch('/api/reading',{method:'POST',headers:{'Content-Type':'application/json'},cache:'no-store',body:JSON.stringify({initData,input})});
@@ -110,7 +113,7 @@ export function createReading(initData,scope=""){
   const tabs=el('div',null,'reading-filters'),view=el('div'),search=el('input');
   tabs.setAttribute('role','group');tabs.setAttribute('aria-label','Статус книг');
   for(const [id,title] of [['all','Все'],['todo','К прочтению'],['read','Прочитано']]){
-   const b=button(title,()=>{if(pending)return;filter=id;visible=60;render();body.querySelector('[aria-pressed=true]')?.focus();});
+   const b=button(title,()=>{if(pending)return;filter=id;topic=null;visible=60;render();body.querySelector('[aria-pressed=true]')?.focus();});
    b.setAttribute('aria-pressed',String(filter===id));tabs.append(b);
   }
   search.type='search';search.placeholder='Поиск по названию';search.setAttribute('aria-label','Поиск по названию');search.value=query;
@@ -119,7 +122,7 @@ export function createReading(initData,scope=""){
   const readActions=el('div',null,'cal-actions');readActions.append(button('Библиотека Олега',openPrivateLibrary,'primary'));
   const help=el('details',null,'reading-help');
   const steps=el('ol');
-  steps.append(el('li','В библиотеке нажмите на название, чтобы читать. Олег запомнит, где вы остановились.'),
+  steps.append(el('li','Откройте книгу в библиотеке, и она появится в «К прочтению». Олег запомнит, где вы остановились.'),
    el('li','Сначала выберите категорию, затем книгу. «Отправить» пришлёт файл в личный чат с Олегом. Оттуда его можно открыть в другой читалке. Telegram принимает файлы до 50 МБ.'),
    el('li','Чтобы вести свой список, добавьте названия ниже. Отмечайте прочитанное галочкой: эти отметки видите только вы.'));
   help.append(el('summary','Как пользоваться'),steps);
@@ -134,7 +137,7 @@ export function createReading(initData,scope=""){
     view.append(button('‹ Все темы',()=>{if(pending)return;topic=null;visible=60;render();}));
     view.append(el('h3',bookTopics[topic]));
    }
-   if(!topic&&!needle&&matching.length){
+   if(filter!=='todo'&&!topic&&!needle&&matching.length){
     const overview=el('div',null,'reading-shelves');
     const counts=new Map();
     for(const book of matching){const id=topicFor(book);counts.set(id,(counts.get(id)??0)+1);}
@@ -160,7 +163,19 @@ export function createReading(initData,scope=""){
     label.append(check,description);
     const move=button('Тема',()=>{if(!pending)topicEditor(book);},'minor reading-change-topic');
     move.setAttribute('aria-label','Тема: '+book.title);
-    row.append(label,move);rows.append(row);
+    row.append(label);
+    if(book.libraryBook){
+     const read=button('Читать',async()=>{
+      if(read.disabled)return;
+      read.disabled=true;notice.textContent='';
+      try{await (await getLibrary()).openBook(book.libraryBook,()=>d.open);}
+      catch(e){notice.textContent=e.message;}
+      finally{read.disabled=false;}
+     },'minor reading-change-topic');
+     read.setAttribute('aria-label','Читать: '+book.title);
+     row.append(read);
+    }
+    row.append(move);rows.append(row);
    }
    view.append(rows);
    if(visible<matching.length)view.append(button('Показать ещё',()=>{if(!pending){visible+=60;paint();}}));
