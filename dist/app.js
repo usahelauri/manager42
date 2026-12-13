@@ -95,12 +95,6 @@ function dayBucket(label,day,extraClass=''){
  box.addEventListener('toggle',()=>{if(box.isConnected){if(box.open)foldedDays.delete(day.date);else foldedDays.add(day.date);}});
  return box;
 }
-function paintAvatar(){
- const root=document.documentElement;
- const next='./assets/oleg-neutral.webp';
- const portrait=$('#avatar');
- if(portrait.getAttribute('src')!==next)portrait.src=next;
-}
 function categoryRow(caption,count,selected,select){
  const b=btn('',select,selected?'selected':'');b.setAttribute('aria-pressed',String(selected));
  const glyph=mk('span','category-glyph');glyph.setAttribute('aria-hidden','true');
@@ -118,7 +112,7 @@ function render(){
  $('#add').disabled=delegating&&!delegation?.people?.length;
  root.closest('main').dataset.view=active;
  $('#delegateOpen').hidden=!canViewDelegation;
- document.documentElement.dataset.theme=state.theme??'neutral';paintAvatar();
+ document.documentElement.dataset.theme=state.theme??'neutral';
  $('#category').replaceChildren();options('#category',state.categories??cats);
  const friendly=fullDate.format(state.now);
  $('#day').textContent=friendly.toUpperCase();
@@ -486,7 +480,7 @@ function renderTour(){
  $('#welcomeTheme').hidden=step!==0;
  if(step===2){$('#tourCategories').append(controls);renderSettings();}
  else {$('#settingsCategories').append(controls);resetCategory();}
- document.documentElement.toggleAttribute('data-welcome',step===0&&!welcomePreview);paintAvatar();
+ document.documentElement.toggleAttribute('data-welcome',step===0&&!welcomePreview);
  $('#tourBack').hidden=step===0;
  $('#tourNext').textContent=step===slides.length-1?'Готово':'Дальше';
 }
@@ -500,14 +494,14 @@ async function closeTour(){
  if(tourReplay||await preference({action:'finishTutorial'}))tour.close();
 }
 tour.addEventListener('close',()=>{
- document.documentElement.removeAttribute('data-welcome');paintAvatar();
+ document.documentElement.removeAttribute('data-welcome');
  $('#settingsCategories').append(controls);resetCategory();renderSettings();
 });
 $('#tourTheme').onchange=async e=>{
  const el=e.currentTarget, value=el.value;
  el.disabled=true;$('#tourError').textContent='';
  try{if(await preference({action:'setTheme',theme:value})){
-  welcomePreview=true;document.documentElement.removeAttribute('data-welcome');paintAvatar();
+  welcomePreview=true;document.documentElement.removeAttribute('data-welcome');
  }else el.value=state.theme??'neutral';}
  finally{el.disabled=false;}
 };

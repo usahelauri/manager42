@@ -1,4 +1,4 @@
-import {OWNER} from './config.mjs';
+import {OWNER,appLink} from './config.mjs';
 import {EndpointError,api,sendBookDocument} from './api.mjs';
 import {secureEqual,verifiedUser} from './auth.mjs';
 import {activeAccounts,hasAccess} from '../bot/lib/access.js';
@@ -44,7 +44,11 @@ async function weekly(now){
 export default {
  async fetch(req,env,ctx){
   const path=new URL(req.url).pathname;
-  if(path==='/health')return json({service:'oleg',release:'fast-opening-v57',voiceConfigured:Boolean(env.AI),configured:Boolean(OWNER&&env.OLEG_BOT_TOKEN&&env.OLEG_WEBHOOK_SECRET)});
+  if(path==='/mini-assistant'||path==='/mini-assistant/'){
+   if(!['GET','HEAD'].includes(req.method))return error('Метод не поддерживается.',405);
+   return new Response(null,{status:302,headers:{Location:appLink(),'Cache-Control':'no-store','Referrer-Policy':'no-referrer'}});
+  }
+  if(path==='/health')return json({service:'oleg',release:'mini-assistant-link-v59',voiceConfigured:Boolean(env.AI),configured:Boolean(OWNER&&env.OLEG_BOT_TOKEN&&env.OLEG_WEBHOOK_SECRET)});
   if(path==='/api/reading-import'||path==='/api/reading-pdf-import'){
    const key=req.headers.get('X-Oleg-Epub-Key');
    if(req.method!=='PUT'||!OWNER||Date.now()>deadline||!key||!/^[a-f0-9]{64}$/.test(key)||!secureEqual(await shaHex(new TextEncoder().encode(key)),digest))return error('Доступ запрещён.',403);

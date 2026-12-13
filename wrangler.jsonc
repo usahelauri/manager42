@@ -6,7 +6,7 @@
   "assets": {
     "directory": ".cf-build/assets",
     "binding": "ASSETS",
-    "run_worker_first": ["/api/*", "/telegram/*", "/health"]
+    "run_worker_first": ["/api/*", "/telegram/*", "/health", "/mini-assistant", "/mini-assistant/"]
   },
   "ai": {"binding": "AI"},
   "durable_objects": {
