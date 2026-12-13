@@ -58,7 +58,8 @@ async function delegationUpdates(user,now,people){
   if(t.delegateNotified?.[mark])return;
   const claim=await mutate(user,live=>{
    const item=live.items.find(x=>x.id===t.id&&x.occ===t.occ);
-   if(!item||item.delegateNotified?.[mark])return false;
+   if(!item?.delegated||item.rev!==t.rev||item.delegateNotified?.[mark])return false;
+   if(status==='done'?!item.done:!(item.due<=now&&(!item.done||item.completed>item.due)))return false;
    (item.delegateNotified??={})[mark]=true;
    return true;
   });

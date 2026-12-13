@@ -4,7 +4,7 @@
 <title>Олег · Задачи</title>
 <link rel="stylesheet" href="./style.css">
 <link rel="stylesheet" href="./profiles.css?v=23">
-<link rel="stylesheet" href="./controls.css?v=23">
+<link rel="stylesheet" href="./controls.css?v=38">
 <link rel="stylesheet" href="./themes.css?v=28">
 <link rel="stylesheet" href="./calories.css?v=31">
 <link rel="stylesheet" href="./goals.css?v=33">
@@ -27,6 +27,7 @@
 </div>
 <dialog id="editor" aria-labelledby="editorTitle"><form id="form"><header><h2 id="editorTitle">Новая задача</h2><button class="close" type="button" aria-label="Закрыть">×</button></header>
 <p id="moveTaskName" hidden></p>
+<p id="editingDelegate" hidden></p>
 <label id="delegatePerson" hidden>Кому поручить<select id="delegateRecipient" disabled></select></label>
 <label data-full-field>Что нужно сделать?<textarea id="title" rows="3" maxlength="300" required placeholder="Например, обновить прайс"></textarea></label>
 <div class="cols" data-full-field><label>Категория<select id="category" required></select></label><label>Важность<select id="priority" required></select></label></div>
@@ -43,6 +44,7 @@
 <dialog id="deleteDialog" aria-labelledby="deleteTitle">
 <h2 id="deleteTitle">Удалить завершённую задачу?</h2>
 <p id="deleteTaskName"></p>
+<p id="deleteTaskNote" hidden></p>
 <p id="deleteError" class="error" role="alert"></p>
 <div class="delete-actions"><button class="minor" type="button" id="keepTask" autofocus>Оставить</button><button class="primary" type="button" id="deleteTask">Удалить</button></div>
 </dialog>
@@ -69,5 +71,5 @@
 <label>Что улучшить в первую очередь?<select id="pulseTopic" required><option value="">Выберите вариант</option><option value="easy">Всё устраивает</option><option value="speed">Скорость</option><option value="reminders">Напоминания</option><option value="navigation">Разделы и кнопки</option><option value="other">Другое</option></select></label>
 <p id="pulseError" class="error" role="alert"></p><button class="primary" type="submit" id="pulseSend">Отправить отзыв</button>
 </form></dialog>
-<script type="module" src="./app.js?v=34"></script>
+<script type="module" src="./app.js?v=38"></script>
 </body></html>

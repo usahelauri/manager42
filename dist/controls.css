@@ -37,3 +37,6 @@
 .delegated-card .task,.delegated-card .meta,.delegated-card .late,.delegated-card .done-tag{color:#141414;background:transparent}
 .delegated-card .delegate-label{display:inline-block;background:#141414;color:#fff;padding:1px 6px;border-radius:4px;font-weight:700}
 .delegated-card button.check{color:#fff;background:#141414;border-color:#141414}
+
+.delegate-actions{grid-column:1 / -1;display:flex;flex-wrap:wrap;gap:8px;justify-content:flex-end}
+.delegated-card .delegate-actions button.minor{color:#141414;background:#fff;border:1px solid #222}

@@ -492,3 +492,46 @@ test('morning news is once per account across calendar days, and expires',async(
   assert.equal(sent.filter(m=>m.chat_id===other&&m.text.includes('План на')).length,1);
  }finally{Date.now=old;}
 });
+test('owner edits or deletes only delegated tasks, preserving assignment and stopping old reminders',async()=>{
+ reset();
+ const guest=271828, guestCtx={initData:{user:{id:guest}}}, old=Date.now;
+ const ref=t=>({assignee:t.assignee,id:t.id,occ:t.occ,rev:t.rev,done:t.done});
+ try{
+  Date.now=()=>parseLocal('2026-12-13T12:00');
+  const personal={title:'Приватная задача',category:'work',priority:'yellow',repeat:'none',due:'2026-12-13T16:00'};
+  const personalState=await app({action:'create',nonce:'personal-task-002',task:personal},guestCtx);
+  const own=personalState.items[0];
+  const base={title:'Тест поручения',repeat:'none',due:'2026-12-13T13:00'};
+  await app({action:'delegateCreate',assignee:guest,nonce:'delegate-unique-002',task:base},ctx);
+  const [original]=(await app({action:'delegateList'},ctx)).items;
+  const edit={action:'delegateEdit',...ref(original),task:{...base,title:'Обновлённое поручение',repeat:'daily',rule:{time:'17:00'}}};
+  await assert.rejects(app(edit,guestCtx),/только владельцу/);
+  await assert.rejects(app({action:'delegateDelete',...ref(original)},guestCtx),/только владельцу/);
+  await assert.rejects(app({...edit,id:own.id},ctx),/изменилось/);
+  await assert.rejects(app({action:'delegateDelete',...ref(original),id:own.id},ctx),/изменилось/);
+  await assert.rejects(app({...edit,task:{...base,due:'2026-12-13T11:00'}},ctx),/будущий срок/);
+  await app(edit,ctx);
+  const [changed]=(await app({action:'delegateList'},ctx)).items;
+  const afterEdit=(await app({action:'list'},guestCtx)).items.find(t=>t.id===changed.id);
+  assert.equal(afterEdit.title,'Обновлённое поручение');
+  assert.equal(afterEdit.due,parseLocal('2026-12-13T17:00'));
+  assert.equal(afterEdit.rule.time,'17:00');
+  assert.equal(changed.assignee,guest);
+  await assert.rejects(app({action:'delegateDelete',...ref(original)},ctx),/изменилось/);
+  await assert.rejects(app({action:'done',id:original.id,occ:original.occ},guestCtx),/не актуальна/);
+  Date.now=()=>parseLocal('2026-12-13T13:01');
+  sent.length=0;await tick({});
+  assert.equal(sent.some(m=>/Поручение/.test(m.text)),false);
+  await app({action:'done',id:changed.id,occ:changed.occ},guestCtx);
+  const current=(await app({action:'delegateList'},ctx)).items;
+  const completed=current.find(t=>t.done), recurring=current.find(t=>!t.done);
+  assert.equal(recurring.due,parseLocal('2026-12-14T17:00'));
+  await assert.rejects(app({...edit,...ref(completed)},ctx),/только удалить/);
+  await app({action:'delegateDelete',...ref(recurring)},ctx);
+  assert.equal((await app({action:'delegateList'},ctx)).items.length,1);
+  await app({action:'delegateDelete',...ref(completed)},ctx);
+  assert.deepEqual((await app({action:'list'},guestCtx)).items.map(t=>t.title),['Приватная задача']);
+  Date.now=()=>parseLocal('2026-12-14T17:01');sent.length=0;await tick({});
+  assert.equal(sent.some(m=>/Поручение/.test(m.text)),false);
+ }finally{Date.now=old;}
+});

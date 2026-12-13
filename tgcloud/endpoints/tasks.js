@@ -16,16 +16,33 @@ export default async function(input,ctx){
   return {...profileState(await read(user),now,legacy),canDelegate:legacy};
  }
  try{
-  if(input.action==='delegateList'||input.action==='delegateCreate'){
+  if(['delegateList','delegateCreate','delegateEdit','delegateDelete'].includes(input.action)){
    if(!legacy)throw new InputError('Действие доступно только владельцу.');
    const people=await delegationDirectory();
    if(input.action==='delegateList'){
     const items=(await Promise.all(people.map(async ({id,name})=>(await read(id)).items
-     .filter(t=>t.delegated===true).map(({title,due,done,repeat,completed,lastMissedDue})=>({title,due,done,repeat,completed,lastMissedDue,name}))))).flat();
+     .filter(t=>t.delegated===true).map(({id:taskId,title,due,done,repeat,rule,occ,rev,completed,lastMissedDue})=>({id:taskId,assignee:id,title,due,done,repeat,rule,occ,rev,completed,lastMissedDue,name}))))).flat();
     return {people,items};
    }
    const person=people.find(p=>p.id===input.assignee);
    if(!person)throw new InputError('Выберите подключённого исполнителя.');
+   if(input.action!=='delegateCreate'){
+    return await mutate(person.id,d=>{
+     const idx=d.items.findIndex(t=>t.delegated===true&&t.id===input.id);
+     const item=d.items[idx];
+     if(!item||item.occ!==input.occ||item.rev!==input.rev||item.done!==input.done)
+      throw new InputError('Поручение изменилось. Обновите список и откройте его заново.');
+     if(input.action==='delegateDelete'){
+      d.items.splice(idx,1);
+      return {deleted:true};
+     }
+     if(item.done)throw new InputError('Выполненное поручение можно только удалить.');
+     const f=taskFields({...input.task,category:item.category,priority:item.priority},userCategories(d,false),now,item);
+     if(!f.due||(f.due!==item.due&&f.due<=now))throw new InputError('Укажите будущий срок или расписание.');
+     updateTask(item,f,now);
+     return {saved:true};
+    });
+   }
    const nonce=typeof input.nonce==='string'?input.nonce:'';
    if(!/^[a-zA-Z0-9-]{12,64}$/.test(nonce))throw new InputError('Повторите сохранение.');
    const f=taskFields({...input.task,category:'personal',priority:'green'},userCategories(null,false),now);

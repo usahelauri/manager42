@@ -191,9 +191,12 @@ async function mark(d,b){
  catch(e){b.disabled=false;const p=mk('p','error',e.message);b.parentElement.after(p);}
  finally{loading=false;}
 }
-function askDelete(t){
+function askDelete(t,delegated=false){
  if(deleteDialog.open||loading)return;
- deleting=t;
+ deleting={...t,delegated};
+ $('#deleteTitle').textContent=delegated?'Удалить поручение?':'Удалить завершённую задачу?';
+ $('#deleteTaskNote').hidden=!delegated;
+ $('#deleteTaskNote').textContent=delegated?(t.done?'Поручение исчезнет из истории у вас и исполнителя.':'Поручение исчезнет у вас и исполнителя. Напоминания прекратятся.'):'';
  $('#deleteTaskName').textContent=t.title;
  $('#deleteError').textContent='';
  deleteDialog.showModal();
@@ -205,20 +208,29 @@ $('#deleteTask').onclick=async()=>{
  loading=true;
  $('#deleteTask').disabled=$('#keepTask').disabled=true;
  try{
+  if(deleting.delegated){
+   await call({action:'delegateDelete',...delegateRef(deleting)});
+   deleteDialog.close();
+   void refreshDelegation();
+   notice('Поручение удалено.');
+   return;
+  }
   state=await call({action:'deleteCompleted',id:deleting.id});
   deleteDialog.close();
   render();
  }catch(e){$('#deleteError').textContent=e.message;}
  finally{loading=false;$('#deleteTask').disabled=$('#keepTask').disabled=false;}
 };
+const delegateRef=({assignee,id,occ,rev,done})=>({assignee,id,occ,rev,done});
+const delegateMode=()=>formMode==='delegate'||formMode==='delegateEdit';
 const readRule=()=>({time:$('#ruleTime').value,weekday:$('#ruleWeek').value,monthDay:$('#ruleMonth').value});
 function refreshRule(){
  const repeat=$('#repeat').value, moving=formMode==='move', repeating=!moving&&repeat!=='none';
- $('#dueField').hidden=repeating;$('#due').disabled=repeating;$('#due').required=moving||formMode==='delegate';
+ $('#dueField').hidden=repeating;$('#due').disabled=repeating;$('#due').required=moving||delegateMode();
  $('#ruleFields').hidden=!repeating;$('#ruleTime').disabled=!repeating;$('#ruleTime').required=repeating;
  $('#ruleWeekField').hidden=!repeating||repeat!=='weekly';$('#ruleWeek').disabled=$('#ruleWeekField').hidden;$('#ruleWeek').required=!$('#ruleWeek').disabled;
  $('#ruleMonthField').hidden=!repeating||repeat!=='monthly';$('#ruleMonth').disabled=$('#ruleMonthField').hidden;$('#ruleMonth').required=!$('#ruleMonth').disabled;
- $('#clear').hidden=moving||repeating;
+ $('#clear').hidden=moving||repeating||delegateMode();
  if(repeating){
   let due=null;
   try{
@@ -241,16 +253,18 @@ function openForm(d=null,c=null,mode='task',draft=null){
  if(loading||editor.open)return;
  editing=d;formMode=mode;draftId=draft;
  nonce=globalThis.crypto?.randomUUID?.()??'demo-'+Date.now()+'-'+Math.random().toString(32).slice(2);
- const moving=mode==='move', assigning=mode==='delegate';
+ const moving=mode==='move', assigning=mode==='delegate', delegateEdit=mode==='delegateEdit';
  $('#delegatePerson').hidden=!assigning;$('#delegateRecipient').disabled=!assigning;$('#delegateRecipient').required=assigning;
+ $('#editingDelegate').hidden=!delegateEdit;$('#editingDelegate').textContent=delegateEdit?'Исполнитель: '+d.name:'';
  for(const el of form.querySelectorAll('[data-full-field]'))el.hidden=moving;
- form.querySelector('#category').closest('.cols').hidden=moving||assigning;
+ form.querySelector('#category').closest('.cols').hidden=moving||delegateMode();
+ $('#category').disabled=$('#priority').disabled=moving||delegateMode();
  $('#moveTaskName').hidden=!moving;$('#moveTaskName').textContent=moving?d.title:'';
- $('#due').required=moving||formMode==='delegate';
+ $('#due').required=moving||delegateMode();
  if(moving)$('#due').min=local(state.now+60000);
  else $('#due').removeAttribute('min');
  $('#save').textContent=moving?'Перенести':mode==='draft'?'Сохранить задачу':'Сохранить';
- $('#error').textContent='';$('#editorTitle').textContent=moving?'Перенести дедлайн':mode==='draft'?'Исправить черновик':assigning?'Новое поручение':d?'Изменить задачу':'Новая задача';
+ $('#error').textContent='';$('#editorTitle').textContent=moving?'Перенести дедлайн':mode==='draft'?'Исправить черновик':assigning?'Новое поручение':delegateEdit?'Изменить поручение':d?'Изменить задачу':'Новая задача';
  $('#title').value=d?.title??'';$('#category').value=d?.category??c??group??'personal';
  $('#priority').value=d?.priority??'green';$('#due').value=d?.due?local(d.due):'';$('#repeat').value=d?.repeat??'none';
  const rule=ruleFor(d);
@@ -265,6 +279,11 @@ form.onsubmit=async e=>{
  try{
   const task={title:$('#title').value,category:$('#category').value,priority:$('#priority').value,repeat:$('#repeat').value,due:$('#due').value};
   if(formMode!=='move'&&task.repeat!=='none'){task.rule=readRule();delete task.due;}
+  if(formMode==='delegateEdit'){
+   await call({action:'delegateEdit',...delegateRef(editing),task});
+   editor.close();void refreshDelegation();notice('Поручение изменено.');
+   return;
+  }
   if(formMode==='delegate'){
    const r=await call({action:'delegateCreate',assignee:Number($('#delegateRecipient').value),nonce,task});
    editor.close();void refreshDelegation();notice(r.notified?'Поручение назначено. Telegram принял уведомление.':'Поручение сохранено. Доставка уведомления не подтверждена.');
@@ -309,7 +328,15 @@ function renderDelegation(){
   const row=mk('div','row delegated-card'), body=mk('div','task');
   const late=item.due<=state.now&&!item.done||(item.done&&item.completed>item.due);
   body.append(mk('strong',null,item.title),mk('div','meta',item.name+' · '+local(item.due).replace('T',' · ')+' · '+(item.done?(late?'Выполнено с просрочкой':'Выполнено'):late?'Просрочка':'Открыто')));
-  row.append(body);root.append(row);
+  const actions=mk('div','delegate-actions');
+  if(!item.done){
+   const edit=btn('Изменить',()=>openForm(item,null,'delegateEdit'),'minor');
+   edit.setAttribute('aria-label','Изменить поручение: '+item.title);
+   actions.append(edit);
+  }
+  const del=btn('Удалить',()=>askDelete(item,true),'minor');
+  del.setAttribute('aria-label','Удалить поручение: '+item.title);
+  actions.append(del);row.append(body,actions);root.append(row);
  }
 }
 async function refreshDelegation(){
