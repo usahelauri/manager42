@@ -11,6 +11,8 @@ for(const f of ['pdf.min.mjs','pdf.worker.min.mjs'])await cp(pdf+'legacy/build/'
 for(const f of ['cmaps','standard_fonts','wasm','iccs','LICENSE'])await cp(pdf+f,vendor+f,{recursive:true});
 await cp('tgcloud',out+'/bot',{recursive:true});
 await cp('cloudflare',out+'/runtime',{recursive:true,filter:s=>!s.endsWith('build.mjs')&&!s.endsWith('miniapp-start.mjs')});
+const emojiPath=out+'/runtime/phrase-emoji.mjs';
+await writeFile(emojiPath,(await readFile(emojiPath,'utf8')).replace('../tgcloud/lib/messages.js','../bot/lib/messages.js'));
 const readingPath=out+'/runtime/reading.mjs';
 await writeFile(readingPath,(await readFile(readingPath,'utf8')).replace('../dist/reading-topics.js','../assets/reading-topics.js'));
 for(const name of ['handlers','endpoints','tasks']){

@@ -9,7 +9,10 @@ import { kb, appKeyboard, bold, compose, greetingTone, taskText, actionLink, rem
 export default async function (msg,options={}) {
  const user=msg?.from?.id;
  if(!(await hasAccess(user))||msg.chat?.type!=='private'||msg.chat.id!==user)return;
- const send=(text,keyboard)=>{const reply_markup=appKeyboard(keyboard);return api.sendMessage({chat_id:user,text,parse_mode:'HTML',...(reply_markup?{reply_markup}:{})});};
+ const send=(text,keyboard,mood)=>{const reply_markup=appKeyboard(keyboard);
+  const input={chat_id:user,text,parse_mode:'HTML',...(reply_markup?{reply_markup}:{})};
+  return mood&&options.sendReminderMessage?options.sendReminderMessage(input,mood):api.sendMessage(input);
+ };
  const say=(text,reply_markup)=>send(bold(text),reply_markup);
  if(typeof msg.text!=='string')return say('Отправьте задачу текстом.');
  const text=msg.text.trim();
@@ -22,7 +25,9 @@ export default async function (msg,options={}) {
   });
   if(!claimed)return;
   const sample={title:'Тест: подготовить заметки к встрече',category:'work',priority:'yellow',repeat:'none',due:Date.now()+86400000};
-  return send(reminderText(sample,{work:'Работа'},'Важное тоже нужно ставить в расписание.',{lead:1440}),kb([{text:'✓ Выполнено',callback_data:'test-reminder-done'}]));
+  const sent=await send(reminderText(sample,{work:'Работа'},'Важное тоже нужно ставить в расписание.',{lead:1440}),kb([{text:'✓ Выполнено',callback_data:'test-reminder-done'}]),'strict');
+  if(options.sendSticker&&sent?.message_id)await options.sendSticker({user,key:'check',messageId:sent.message_id});
+  return sent;
  }
  if(!options.transcript&&/^\/(start|help|tasks)(?:\s|$)/u.test(text)){
   await mutate(user,d=>{d.enabled=true;});

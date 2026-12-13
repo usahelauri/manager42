@@ -40,3 +40,19 @@ test('reminder stickers follow timing without repeating through every overdue ho
  assert.equal(reminderSticker({late:true,lateHour:1}),'angry');
  assert.equal(reminderSticker({late:true,lateHour:2}),null);
 });
+
+test('inline face sits outside guillemets, without changing user text and falls back on a definite rejection',async()=>{
+ const {decoratePhrase,makePhraseSender}=await import('../cloudflare/phrase-emoji.mjs');
+ const original='<b>НАПОМИНАНИЕ</b>\n\n<i>🤨 «Проверь свой срок &lt;3»</i>';
+ const full=decoratePhrase(original,'strict','1234');
+ assert.equal(full,'<b>НАПОМИНАНИЕ</b>\n\n<i><tg-emoji emoji-id="1234">🤨</tg-emoji> «Проверь свой срок &lt;3»</i>');
+ assert.equal(decoratePhrase(original,'strict','"><script>'),original);
+ const calls=[];
+ const api={async sendMessage(payload){calls.push(payload.text);if(payload.text===full)throw Object.assign(Error(),{error_code:400});return {message_id:4};}};
+ const send=makePhraseSender({api,files:async()=>({strict:'1234'})});
+ await send({text:original},'strict');
+ await send({text:original},'strict');
+ assert.deepEqual(calls,[full,original,original]);
+ const ambiguous=makePhraseSender({api:{async sendMessage(){throw Error('Network failed');}},files:async()=>({strict:'1234'})});
+ await assert.rejects(ambiguous({text:original},'strict'),/Network failed/);
+});

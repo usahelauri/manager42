@@ -31,6 +31,10 @@ const reminderTiming={
  10080:'📅 Осталась неделя',4320:'📅 Осталось 3 дня',2880:'📅 Осталось 2 дня',
  1440:'📅 Остался 1 день',360:'⏳ Осталось 6 часов',60:'⏰ Остался 1 час',15:'⏱ Осталось 15 минут'
 };
+export const phraseFaces=Object.freeze({
+ friendly:{emoji:'🙂',label:'Олег доволен'},strict:{emoji:'🤨',label:'Олег серьёзен'},angry:{emoji:'😠',label:'Олег злится'}
+});
+export const phraseMood=(f,ev)=>ev.late?'angry':f.priority==='green'?'friendly':'strict';
 export const reminderText=(f,categories,voice,ev)=>{
  const timing=ev.late?'🚨 ПРОСРОЧКА':reminderTiming[ev.lead]??('📅 За '+ev.label);
  const details=taskDetails(f,categories).split('\n').map(line=>{
@@ -39,7 +43,7 @@ export const reminderText=(f,categories,voice,ev)=>{
   return line;
  });
  if(f.delegated)details.unshift('Поручение');
- return [bold('НАПОМИНАНИЕ · '+timing),bold(simple(f.title).toLocaleUpperCase('ru')),italic(details.join('\n')),italic('('+voice+')')].join('\n\n');
+ return [bold('НАПОМИНАНИЕ · '+timing),bold(simple(f.title).toLocaleUpperCase('ru')),italic(details.join('\n')),italic(phraseFaces[phraseMood(f,ev)].emoji+' «'+voice+'»')].join('\n\n');
 };
 export const compose=(speech,details,after)=>[bold(speech),details&&italic(details),after&&bold(after)].filter(Boolean).join('\n\n\n');
 export const doneKey=(item)=>({text:'✓ Выполнено',callback_data:'done:'+item.id+':'+item.occ});

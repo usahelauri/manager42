@@ -111,7 +111,7 @@ test('private scheduled reminders escalate by priority and rotate after the dead
     const m=out.find(m=>m.text.includes(bold(t.title.toUpperCase())));
     const markers={10080:'📅 Осталась неделя',1440:'📅 Остался 1 день',360:'⏳ Осталось 6 часов',60:'⏰ Остался 1 час',15:'⏱ Осталось 15 минут'};
     assert.equal(firstLine(m),bold('НАПОМИНАНИЕ · '+markers[lead]));
-    assert.equal(m.text.split('\n').at(-1),italic('('+reminderLine(t,{lead})+')'));
+    assert.equal(m.text.split('\n').at(-1),italic((t.priority==='green'?'🙂':'🤨')+' «'+reminderLine(t,{lead})+'»'));
     assert.match(m.text,/\n\n<b>[^\n]*<\/b>\n\n<i>Категория: /u);
     assert.ok(m.text.includes({green:'🟢',yellow:'🟡',red:'🔴'}[t.priority]+' Важность: '));
     assert.equal(m.parse_mode,'HTML');
@@ -461,7 +461,7 @@ test('measurable category goals keep stable ownership, handle decrease and appea
 test('reminders emphasize the title only, preserving metadata and escaping text',()=>{
  const t={title:'Купить ёлку <3 & гирлянду',category:'custom',priority:'yellow',repeat:'none',due:parseLocal('2026-12-11T18:00')};
  const msg=reminderText(t,{custom:'Дела & дом'},'Сверь <срок>',{lead:360});
- assert.equal(msg,bold('НАПОМИНАНИЕ · ⏳ Осталось 6 часов')+'\n\n<b>КУПИТЬ ЁЛКУ &lt;3 &amp; ГИРЛЯНДУ</b>\n\n<i>Категория: Дела &amp; дом\n🟡 Важность: Важная\n📅 Срок: 11.12.2026 в 18:00</i>\n\n'+italic('(Сверь <срок>)'));
+ assert.equal(msg,bold('НАПОМИНАНИЕ · ⏳ Осталось 6 часов')+'\n\n<b>КУПИТЬ ЁЛКУ &lt;3 &amp; ГИРЛЯНДУ</b>\n\n<i>Категория: Дела &amp; дом\n🟡 Важность: Важная\n📅 Срок: 11.12.2026 в 18:00</i>\n\n'+italic('🤨 «Сверь <срок>»'));
  const delegated=reminderText({...t,delegated:true},{},'Срок вышел',{late:true});
  assert.match(delegated,/^<b>НАПОМИНАНИЕ · 🚨 ПРОСРОЧКА<\/b>/u);
  assert.match(delegated,/<i>Поручение\n📅 Срок:/u);
@@ -590,7 +590,7 @@ test('the owner can send exactly one marked test reminder without creating or ch
  assert.equal(sent[0].chat_id,owner);
  assert.match(sent[0].text,/^<b>НАПОМИНАНИЕ · 📅 Остался 1 день<\/b>/u);
  assert.match(sent[0].text,/ТЕСТ: ПОДГОТОВИТЬ ЗАМЕТКИ К ВСТРЕЧЕ/u);
- assert.match(sent[0].text,/\n\n<i>\(Важное тоже нужно ставить в расписание\.\)<\/i>$/u);
+ assert.match(sent[0].text,/\n\n<i>🤨 «Важное тоже нужно ставить в расписание\.»<\/i>$/u);
  assert.equal(sent[0].reply_markup.inline_keyboard[0][0].callback_data,'test-reminder-done');
  await click('test-reminder-done');
  assert.equal((await app({action:'list'},ctx)).items.length,0);

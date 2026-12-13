@@ -16,6 +16,8 @@ import {shaHex,isBookId} from './epub-store.mjs';
 import {digest,deadline} from './epub-import-permit.mjs';
 import {ReadingError,makeReading} from './reading.mjs';
 import {BookDocumentError,requestBookDocument} from './book-document.mjs';
+import {makePhraseSender} from './phrase-emoji.mjs';
+import {phraseFaces} from '../bot/lib/messages.js';
 import {createStickerService} from './sticker-pack.mjs';
 import {delegationDirectory} from '../bot/lib/directory.js';
 export {OlegState} from './storage.mjs';
@@ -30,6 +32,20 @@ function stickerService(runtime){
    return image.blob();
   }});
   stickerServices.set(runtime,service);
+ }
+ return service;
+}
+const emojiServices=new WeakMap();
+function emojiService(runtime){
+ let service=emojiServices.get(runtime);
+ if(!service){
+  const pack=createStickerService({api,owner:OWNER,botName:BOT_USERNAME,definitions:phraseFaces,kind:'custom_emoji',prefix:'miniOlegFaces',title:'Эмодзи Олега',async readAsset(key){
+   const image=await runtime.ASSETS.fetch(new Request('https://assets.invalid/oleg-emoji/'+key+'.webp'));
+   if(!image.ok)throw Error('Emoji asset unavailable');
+   return image.blob();
+  }});
+  service={install:pack.install,send:makePhraseSender({api,files:pack.files})};
+  emojiServices.set(runtime,service);
  }
  return service;
 }
@@ -62,7 +78,7 @@ export default {
    if(!['GET','HEAD'].includes(req.method))return error('Метод не поддерживается.',405);
    return new Response(null,{status:302,headers:{Location:appLink(),'Cache-Control':'no-store','Referrer-Policy':'no-referrer'}});
   }
-  if(path==='/health')return json({service:'oleg',release:'oleg-stickers-v60',voiceConfigured:Boolean(env.AI),configured:Boolean(OWNER&&env.OLEG_BOT_TOKEN&&env.OLEG_WEBHOOK_SECRET)});
+  if(path==='/health')return json({service:'oleg',release:'oleg-phrase-emoji-v61',voiceConfigured:Boolean(env.AI),configured:Boolean(OWNER&&env.OLEG_BOT_TOKEN&&env.OLEG_WEBHOOK_SECRET)});
   if(path==='/api/reading-import'||path==='/api/reading-pdf-import'){
    const key=req.headers.get('X-Oleg-Epub-Key');
    if(req.method!=='PUT'||!OWNER||Date.now()>deadline||!key||!/^[a-f0-9]{64}$/.test(key)||!secureEqual(await shaHex(new TextEncoder().encode(key)),digest))return error('Доступ запрещён.',403);
@@ -176,6 +192,19 @@ export default {
     })());
     return json({ok:true});
    }
+   if(actor===OWNER&&typeof text==='string'&&/^\/oleg_emojis(?:@OlegPitlaneTasksBot)?$/iu.test(text)){
+    ctx.waitUntil((async()=>{
+     const emoji=emojiService(env);let link;
+     try{link=await emoji.install(actor);}catch(e){console.error('Emoji pack unavailable',e?.error_code??'setup');}
+     const receipt=await message({...body.message,text:'/test_reminder'},{sendReminderMessage:emoji.send,sendSticker:stickerService(env).reply});
+     if(!receipt)return;
+     const inline=receipt.entities?.some(x=>x.type==='custom_emoji');
+     await api.sendMessage({chat_id:OWNER,disable_notification:true,text:link?
+      'Эмодзи Олега: '+link+(inline?'':'\nВ тесте пока отображается обычный эмодзи: Telegram не подтвердил фирменный эмодзи в строке.'):
+      'Набор эмодзи пока не подключился. Тест отправлен с обычным эмодзи.'});
+    })().catch(()=>console.error('Emoji test not delivered')));
+    return json({ok:true});
+   }
    const replay=body?.message?.reply_to_message;
    if(await direct(body?.message)&&actor===OWNER&&replay?.from?.id===OWNER&&/^\/voice_test(?:@OlegPitlaneTasksBot)?$/i.test(body.message.text??'')&&voiceFile(replay)){
     ctx.waitUntil(handleVoice({...replay,chat:body.message.chat,message_id:body.message.message_id},env).catch(()=>console.error('Voice test unavailable')));
@@ -185,7 +214,7 @@ export default {
     ctx.waitUntil(handleVoice(body.message,env).then(r=>note(ctx,actor,r==='failed'?'failed':'bot')).catch(()=>note(ctx,actor,'failed')));
     return json({ok:true});
    }
-   if(body?.message)await message(body.message);
+   if(body?.message)await message(body.message,{sendReminderMessage:emojiService(env).send,sendSticker:stickerService(env).reply});
    if(body?.callback_query)await callback(body.callback_query,{sendSticker:stickerService(env).reply});
    note(ctx,actor,'bot');
    return json({ok:true});
@@ -199,6 +228,6 @@ export default {
   }
  },
  scheduled(_event,env,ctx){
-  if(OWNER&&env.OLEG_BOT_TOKEN&&env.OLEG_WEBHOOK_SECRET){ctx.waitUntil(tick({},{sendSticker:stickerService(env).reply}));const now=Date.now();if(calorieClock(now).report)ctx.waitUntil(calories.scheduled(now).catch(()=>console.error('Calorie report unavailable')));if(reportTime(now))ctx.waitUntil(weekly(now).catch(()=>console.error('Weekly report unavailable')));}
+  if(OWNER&&env.OLEG_BOT_TOKEN&&env.OLEG_WEBHOOK_SECRET){ctx.waitUntil(tick({},{sendSticker:stickerService(env).reply,sendReminderMessage:emojiService(env).send}));const now=Date.now();if(calorieClock(now).report)ctx.waitUntil(calories.scheduled(now).catch(()=>console.error('Calorie report unavailable')));if(reportTime(now))ctx.waitUntil(weekly(now).catch(()=>console.error('Weekly report unavailable')));}
  }
 };

@@ -4,7 +4,7 @@ import { activeAccounts } from '../lib/access.js';
 import { delegationDirectory } from '../lib/directory.js';
 import { mutate, read } from '../lib/storage.js';
 import { local, quiet, reminder, userCategories, categoryGoals, goalProgress, goalValue } from '../lib/core.js';
-import { kb, appButton, digest, reminderKeyboard, missedMoveLine, bold, compose, reminderText, italic } from '../lib/messages.js';
+import { kb, appButton, digest, reminderKeyboard, missedMoveLine, bold, compose, reminderText, italic, phraseMood } from '../lib/messages.js';
 import { reminderSticker } from '../lib/sticker-choices.js';
 import { reminderLine } from '../lib/reminder-voice.js';
 // These are announcements, not deployment versions. Only add genuinely new
@@ -32,7 +32,7 @@ function eveningText(state,legacy){
  }
  return head+'\n\n'+rows.join('\n\n')+(rows.length<entries.length?tail:'')+question;
 }
-async function once(user,key,now,make,sendSticker){
+async function once(user,key,now,make,sendSticker,sendReminderMessage){
  const send=await mutate(user,d=>{
   if(!d.enabled||d.delivered[key])return null;
   const spec=make(d);
@@ -42,9 +42,9 @@ async function once(user,key,now,make,sendSticker){
   return spec;
  });
  if(!send)return;
- const {announcements,sticker,...payload}=send;
+ const {announcements,sticker,mood,...payload}=send;
  let message;
- try{message=await api.sendMessage({chat_id:user,parse_mode:'HTML',...payload});}
+ try{const input={chat_id:user,parse_mode:'HTML',...payload};message=await (mood&&sendReminderMessage?sendReminderMessage(input,mood):api.sendMessage(input));}
  catch(e){
   // Retry only explicit Telegram flood-control refusals. Ambiguous failures could have delivered.
   if(e?.parameters?.retry_after)await mutate(user,d=>{delete d.delivered[key];for(const id of announcements??[])if(d.morningNewsSent?.[id]===now)delete d.morningNewsSent[id];});
@@ -82,7 +82,7 @@ async function delegationUpdates(user,now,people,sendSticker){
   if(t.done)await notifyOne(t,'done');
  }
 }
-async function tickUser(input,user,now,people,sendSticker){
+async function tickUser(input,user,now,people,sendSticker,sendReminderMessage){
  const d=await read(user);if(!d.enabled)return;
  const [day,hm]=local(now).split('T');
  const h=Number(hm.slice(0,2)), minute=Number(hm.slice(3)), mins=60*h+minute;
@@ -112,14 +112,14 @@ async function tickUser(input,user,now,people,sendSticker){
    if(!t||reminder(t,now)?.id!==ev.id)return null;
    const voice=user===OWNER?(t.lastMissedDue!=null&&!ev.late?missedMoveLine(t)+' '+reminderLine(t,ev):reminderLine(t,ev)):ev.late?'Задача ещё открыта. Отметьте её, когда закончите.':'Проверьте, всё ли идёт по плану.';
    const text=reminderText(t,userCategories(live,user===OWNER),voice,ev);
-   return {text,reply_markup:reminderKeyboard(t,now),sticker:reminderSticker(ev)};
-  },sendSticker);
+   return {text,reply_markup:reminderKeyboard(t,now),sticker:reminderSticker(ev),mood:phraseMood(t,ev)};
+  },sendSticker,sendReminderMessage);
  }
 }
 
-export default async function(input,{sendSticker}={}){
+export default async function(input,{sendSticker,sendReminderMessage}={}){
  const now=Date.now();if(quiet(now))return;
  const people=OWNER?await delegationDirectory().catch(()=>[]):[];
- const results=await Promise.allSettled((await activeAccounts()).map(user=>tickUser(input,user,now,people,sendSticker)));
+ const results=await Promise.allSettled((await activeAccounts()).map(user=>tickUser(input,user,now,people,sendSticker,sendReminderMessage)));
  if(results.some(r=>r.status==='rejected'))console.error('One or more notification schedules failed.');
 }
