@@ -1,4 +1,4 @@
-import {OWNER,appLink} from './config.mjs';
+import {OWNER,appLink,BOT_USERNAME} from './config.mjs';
 import {EndpointError,api,sendBookDocument} from './api.mjs';
 import {secureEqual,verifiedUser} from './auth.mjs';
 import {activeAccounts,hasAccess} from '../bot/lib/access.js';
@@ -16,9 +16,23 @@ import {shaHex,isBookId} from './epub-store.mjs';
 import {digest,deadline} from './epub-import-permit.mjs';
 import {ReadingError,makeReading} from './reading.mjs';
 import {BookDocumentError,requestBookDocument} from './book-document.mjs';
+import {createStickerService} from './sticker-pack.mjs';
 import {delegationDirectory} from '../bot/lib/directory.js';
 export {OlegState} from './storage.mjs';
 const sharedReadingLibrary=true;
+const stickerServices=new WeakMap();
+function stickerService(runtime){
+ let service=stickerServices.get(runtime);
+ if(!service){
+  service=createStickerService({api,owner:OWNER,botName:BOT_USERNAME,async readAsset(key){
+   const image=await runtime.ASSETS.fetch(new Request('https://assets.invalid/oleg-stickers/'+key+'.webp'));
+   if(!image.ok)throw Error('Sticker asset unavailable');
+   return image.blob();
+  }});
+  stickerServices.set(runtime,service);
+ }
+ return service;
+}
 const reading=makeReading({owner:OWNER,read,mutate,canAccess:hasAccess});
 const diskEpub=makeDiskEpub({owner:OWNER,read,mutate,canAccess:hasAccess});
 const calories=makeCalories({owner:OWNER,read,mutate,send:x=>api.sendMessage(x),async canReceive(id,first){
@@ -48,7 +62,7 @@ export default {
    if(!['GET','HEAD'].includes(req.method))return error('Метод не поддерживается.',405);
    return new Response(null,{status:302,headers:{Location:appLink(),'Cache-Control':'no-store','Referrer-Policy':'no-referrer'}});
   }
-  if(path==='/health')return json({service:'oleg',release:'mini-assistant-link-v59',voiceConfigured:Boolean(env.AI),configured:Boolean(OWNER&&env.OLEG_BOT_TOKEN&&env.OLEG_WEBHOOK_SECRET)});
+  if(path==='/health')return json({service:'oleg',release:'oleg-stickers-v60',voiceConfigured:Boolean(env.AI),configured:Boolean(OWNER&&env.OLEG_BOT_TOKEN&&env.OLEG_WEBHOOK_SECRET)});
   if(path==='/api/reading-import'||path==='/api/reading-pdf-import'){
    const key=req.headers.get('X-Oleg-Epub-Key');
    if(req.method!=='PUT'||!OWNER||Date.now()>deadline||!key||!/^[a-f0-9]{64}$/.test(key)||!secureEqual(await shaHex(new TextEncoder().encode(key)),digest))return error('Доступ запрещён.',403);
@@ -149,6 +163,19 @@ export default {
     await api.sendMessage({chat_id:OWNER,text:response});
     return json({ok:true});
    }
+   if(actor===OWNER&&typeof text==='string'&&/^\/oleg_stickers(?:@OlegPitlaneTasksBot)?$/iu.test(text)){
+    ctx.waitUntil((async()=>{
+     try{
+      const link=await stickerService(env).install(actor);
+      const posted=await api.sendMessage({chat_id:OWNER,text:'Стикерпак Олега: '+link});
+      await stickerService(env).reply({user:OWNER,key:'done',messageId:posted?.message_id});
+     }catch(e){
+      console.error('Sticker pack not available',e?.error_code??'setup');
+      await api.sendMessage({chat_id:OWNER,text:'Стикерпак пока не подключён.'}).catch(()=>{});
+     }
+    })());
+    return json({ok:true});
+   }
    const replay=body?.message?.reply_to_message;
    if(await direct(body?.message)&&actor===OWNER&&replay?.from?.id===OWNER&&/^\/voice_test(?:@OlegPitlaneTasksBot)?$/i.test(body.message.text??'')&&voiceFile(replay)){
     ctx.waitUntil(handleVoice({...replay,chat:body.message.chat,message_id:body.message.message_id},env).catch(()=>console.error('Voice test unavailable')));
@@ -159,7 +186,7 @@ export default {
     return json({ok:true});
    }
    if(body?.message)await message(body.message);
-   if(body?.callback_query)await callback(body.callback_query);
+   if(body?.callback_query)await callback(body.callback_query,{sendSticker:stickerService(env).reply});
    note(ctx,actor,'bot');
    return json({ok:true});
   }catch(e){
@@ -172,6 +199,6 @@ export default {
   }
  },
  scheduled(_event,env,ctx){
-  if(OWNER&&env.OLEG_BOT_TOKEN&&env.OLEG_WEBHOOK_SECRET){ctx.waitUntil(tick({}));const now=Date.now();if(calorieClock(now).report)ctx.waitUntil(calories.scheduled(now).catch(()=>console.error('Calorie report unavailable')));if(reportTime(now))ctx.waitUntil(weekly(now).catch(()=>console.error('Weekly report unavailable')));}
+  if(OWNER&&env.OLEG_BOT_TOKEN&&env.OLEG_WEBHOOK_SECRET){ctx.waitUntil(tick({},{sendSticker:stickerService(env).reply}));const now=Date.now();if(calorieClock(now).report)ctx.waitUntil(calories.scheduled(now).catch(()=>console.error('Calorie report unavailable')));if(reportTime(now))ctx.waitUntil(weekly(now).catch(()=>console.error('Weekly report unavailable')));}
  }
 };

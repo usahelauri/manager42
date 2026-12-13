@@ -4,7 +4,7 @@ import { hasAccess } from '../lib/access.js';
 import { finishTask, newTask, pendingDraft } from '../lib/core.js';
 import { bold, appKeyboard, reminderKeyboard } from '../lib/messages.js';
 import { mutate, read } from '../lib/storage.js';
-export default async function(q){
+export default async function(q,{sendSticker}={}){
  const user=q?.from?.id;
  if(!(await hasAccess(user))||q.message?.chat?.type!=='private'||q.message.chat.id!==user)return;
  if(q.data==='test-reminder-done'&&user===OWNER&&typeof q.id==='string')return api.answerCallbackQuery({callback_query_id:q.id,text:'Это тест. Ни одна задача не изменена.'});
@@ -33,5 +33,10 @@ export default async function(q){
  await api.answerCallbackQuery({callback_query_id:q.id,text:toast});
  if(result==='Слишком много открытых задач.')return;
  try{await api.editMessageReplyMarkup({chat_id:user,message_id:q.message.message_id,reply_markup:appKeyboard()??{inline_keyboard:[]}});}catch{}
- if(op==='confirm'&&result==='Задача сохранена.')await api.sendMessage({chat_id:user,text:bold(result),parse_mode:'HTML',reply_markup:appKeyboard()});
+ if(op==='confirm'&&result==='Задача сохранена.'){
+  const receipt=await api.sendMessage({chat_id:user,text:bold(result),parse_mode:'HTML',reply_markup:appKeyboard()});
+  if(receipt?.message_id&&sendSticker)await sendSticker({user,key:'recorded',messageId:receipt.message_id});
+ }
+ if(op==='done'&&result==='Выполнено.'&&sendSticker)
+  await sendSticker({user,key:'done',messageId:q.message?.message_id});
 }

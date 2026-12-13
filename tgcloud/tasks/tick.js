@@ -5,6 +5,7 @@ import { delegationDirectory } from '../lib/directory.js';
 import { mutate, read } from '../lib/storage.js';
 import { local, quiet, reminder, userCategories, categoryGoals, goalProgress, goalValue } from '../lib/core.js';
 import { kb, appButton, digest, reminderKeyboard, missedMoveLine, bold, compose, reminderText, italic } from '../lib/messages.js';
+import { reminderSticker } from '../lib/sticker-choices.js';
 import { reminderLine } from '../lib/reminder-voice.js';
 // These are announcements, not deployment versions. Only add genuinely new
 // copy under a new ID, with a limited delivery window in the morning digest.
@@ -31,7 +32,7 @@ function eveningText(state,legacy){
  }
  return head+'\n\n'+rows.join('\n\n')+(rows.length<entries.length?tail:'')+question;
 }
-async function once(user,key,now,make){
+async function once(user,key,now,make,sendSticker){
  const send=await mutate(user,d=>{
   if(!d.enabled||d.delivered[key])return null;
   const spec=make(d);
@@ -41,15 +42,17 @@ async function once(user,key,now,make){
   return spec;
  });
  if(!send)return;
- const {announcements,...payload}=send;
- try{await api.sendMessage({chat_id:user,parse_mode:'HTML',...payload});}
+ const {announcements,sticker,...payload}=send;
+ let message;
+ try{message=await api.sendMessage({chat_id:user,parse_mode:'HTML',...payload});}
  catch(e){
   // Retry only explicit Telegram flood-control refusals. Ambiguous failures could have delivered.
   if(e?.parameters?.retry_after)await mutate(user,d=>{delete d.delivered[key];for(const id of announcements??[])if(d.morningNewsSent?.[id]===now)delete d.morningNewsSent[id];});
   console.error('Notification delivery failed',e?.error_code??'transport');
  }
+ if(message?.message_id&&sticker&&sendSticker)await sendSticker({user,key:sticker,messageId:message.message_id});
 }
-async function delegationUpdates(user,now,people){
+async function delegationUpdates(user,now,people,sendSticker){
  const person=people.find(p=>p.id===user);
  if(!person||!OWNER)return;
  const d=await read(user);
@@ -67,7 +70,8 @@ async function delegationUpdates(user,now,people){
   if(!claim)return;
   try{
    const button=appButton();
-   await api.sendMessage({chat_id:OWNER,parse_mode:'HTML',text:compose(status==='done'?'Поручение выполнено':'Поручение · Просрочка',person.name+' · '+t.title),...(button?{reply_markup:kb([button])}:{})});
+   const receipt=await api.sendMessage({chat_id:OWNER,parse_mode:'HTML',text:compose(status==='done'?'Поручение выполнено':'Поручение · Просрочка',person.name+' · '+t.title),...(button?{reply_markup:kb([button])}:{})});
+   if(receipt?.message_id&&sendSticker)await sendSticker({user:OWNER,key:status==='done'?'praise':'overdue',messageId:receipt.message_id});
   }catch(e){
    if(e?.parameters?.retry_after)await mutate(user,live=>{const item=live.items.find(x=>x.id===t.id&&x.occ===t.occ);if(item?.delegateNotified)delete item.delegateNotified[mark];});
    console.error('Delegation update failed',e?.error_code??'transport');
@@ -78,7 +82,7 @@ async function delegationUpdates(user,now,people){
   if(t.done)await notifyOne(t,'done');
  }
 }
-async function tickUser(input,user,now,people){
+async function tickUser(input,user,now,people,sendSticker){
  const d=await read(user);if(!d.enabled)return;
  const [day,hm]=local(now).split('T');
  const h=Number(hm.slice(0,2)), minute=Number(hm.slice(3)), mins=60*h+minute;
@@ -98,7 +102,7 @@ async function tickUser(input,user,now,people){
  });
  if(input?.daily==='evening'||(mins>=1290&&mins<1295))await once(user,'evening:'+day,now,live=>({text:eveningText(live,user===OWNER),...(plan?{reply_markup:kb([plan])}:{})}));
  if(input?.daily)return;
- await delegationUpdates(user,now,people);
+ await delegationUpdates(user,now,people,sendSticker);
  let count=0;
  const queue=d.items.map(x=>[x,reminder(x,now)]).filter(([,e])=>e&&!d.delivered[e.id]).sort(([x,xe],[y,ye])=>Number(ye.late)-Number(xe.late)||x.due-y.due);
  for(const [item,ev] of queue){
@@ -108,14 +112,14 @@ async function tickUser(input,user,now,people){
    if(!t||reminder(t,now)?.id!==ev.id)return null;
    const voice=user===OWNER?(t.lastMissedDue!=null&&!ev.late?missedMoveLine(t)+' '+reminderLine(t,ev):reminderLine(t,ev)):ev.late?'Задача ещё открыта. Отметьте её, когда закончите.':'Проверьте, всё ли идёт по плану.';
    const text=reminderText(t,userCategories(live,user===OWNER),voice,ev);
-   return {text,reply_markup:reminderKeyboard(t,now)};
-  });
+   return {text,reply_markup:reminderKeyboard(t,now),sticker:reminderSticker(ev)};
+  },sendSticker);
  }
 }
 
-export default async function(input){
+export default async function(input,{sendSticker}={}){
  const now=Date.now();if(quiet(now))return;
  const people=OWNER?await delegationDirectory().catch(()=>[]):[];
- const results=await Promise.allSettled((await activeAccounts()).map(user=>tickUser(input,user,now,people)));
+ const results=await Promise.allSettled((await activeAccounts()).map(user=>tickUser(input,user,now,people,sendSticker)));
  if(results.some(r=>r.status==='rejected'))console.error('One or more notification schedules failed.');
 }

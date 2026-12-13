@@ -1,15 +1,16 @@
 import {env} from 'cloudflare:workers';
 import {maxBookDocument,documentParts,framedDocument} from './book-document.mjs';
 export class EndpointError extends Error{}
-const methods=new Set(['sendMessage','answerCallbackQuery','editMessageReplyMarkup','getFile']);
+const methods=new Set(['sendMessage','answerCallbackQuery','editMessageReplyMarkup','getFile','getStickerSet','sendSticker','createNewStickerSet']);
 async function telegram(method,input){
  if(!methods.has(method))throw new Error('Unsupported request.');
  const token=env.OLEG_BOT_TOKEN;
  if(typeof token!=='string'||!/^\d{6,}:[A-Za-z0-9_-]{20,}$/.test(token))throw new Error('Bot not configured.');
+ const multipart=method==='createNewStickerSet'&&input instanceof FormData;
  let res;
  try{
   res=await fetch('https://api.telegram.org/bot'+token+'/'+method,{
-   method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(input),
+   method:'POST',...(multipart?{body:input}:{headers:{'Content-Type':'application/json'},body:JSON.stringify(input)}),
   });
  }catch{throw new Error('Telegram transport error.');}
  const body=await res.json();
