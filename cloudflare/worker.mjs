@@ -42,13 +42,13 @@ async function weekly(now){
 export default {
  async fetch(req,env,ctx){
   const path=new URL(req.url).pathname;
-  if(path==='/health')return json({service:'oleg',release:'private-pdf-library-v45',voiceConfigured:Boolean(env.AI),configured:Boolean(OWNER&&env.OLEG_BOT_TOKEN&&env.OLEG_WEBHOOK_SECRET)});
+  if(path==='/health')return json({service:'oleg',release:'private-pdf-library-v46',voiceConfigured:Boolean(env.AI),configured:Boolean(OWNER&&env.OLEG_BOT_TOKEN&&env.OLEG_WEBHOOK_SECRET)});
   if(path==='/api/reading-import'||path==='/api/reading-pdf-import'){
    const key=req.headers.get('X-Oleg-Epub-Key');
    if(req.method!=='PUT'||!OWNER||Date.now()>deadline||!key||!/^[a-f0-9]{64}$/.test(key)||!secureEqual(await shaHex(new TextEncoder().encode(key)),digest))return error('Доступ запрещён.',403);
    if(path==='/api/reading-pdf-import'){
     const q=new URL(req.url).searchParams;
-    return pdfLibrary(OWNER,Object.fromEntries(['id','action','part'].filter(k=>q.has(k)).map(k=>[k,q.get(k)])),{method:'PUT',body:req.body,headers:req.headers});
+    return pdfLibrary(OWNER,Object.fromEntries(['id','action','part'].filter(k=>q.has(k)).map(k=>[k,q.get(k)])),{method:'PUT',body:req.body,headers:Object.fromEntries(['Content-Type','x-pdf-title','x-pdf-size','x-pdf-part-sha256','x-pdf-count'].filter(k=>req.headers.has(k)).map(k=>[k,req.headers.get(k)]))});
    }
    return epubLibrary(OWNER,{init:{method:'PUT',body:req.body,headers:{'Content-Type':req.headers.get('Content-Type')??'','x-epub-size':req.headers.get('x-epub-size')??'','x-epub-title':req.headers.get('x-epub-title')??''}}});
   }

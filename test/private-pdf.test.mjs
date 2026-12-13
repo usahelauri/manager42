@@ -34,3 +34,18 @@ test('PDF is private until finalization; verifies upload, byte ranges, resuming,
  assert.equal((await put('abort',null,{},'c'.repeat(64))).status,200);
  assert.equal((await (await req(base)).json()).books.length,1);
 });
+test('grouped parts retain range offsets and handle lost acknowledgement',async()=>{
+ const mem=new Map();
+ const store={get:k=>mem.get(k),put:(k,v)=>mem.set(k,v),delete:k=>mem.delete(k),transaction:fn=>fn(store)};
+ const raw=new Uint8Array(2*PDF_CHUNK+100);
+ raw.set(new TextEncoder().encode('%PDF-1.6'));raw[2*PDF_CHUNK+2]=72;
+ const id=await shaHex(raw),base='https://storage.invalid/pdf-library?id='+id;
+ const put=(action,body,headers={})=>handlePdfStore(new Request(base+'&action='+action,{method:'PUT',body,headers}),store);
+ await put('begin',null,{'x-pdf-title':'Grouped PDF','x-pdf-size':String(raw.length)});
+ const headers={'Content-Type':'application/octet-stream','x-pdf-part-sha256':id,'x-pdf-count':'3'};
+ assert.deepEqual(await(await put('part&part=0',raw,headers)).json(),{next:3});
+ assert.deepEqual(await(await put('part&part=0',raw,headers)).json(),{next:3});
+ assert.equal((await(await put('finish')).json()).added,true);
+ const opened=await handlePdfStore(new Request(base+'&start='+2*PDF_CHUNK+'&end='+(2*PDF_CHUNK+3)),store);
+ assert.deepEqual([...new Uint8Array(await opened.arrayBuffer())],[0,0,72]);
+});

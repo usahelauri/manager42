@@ -1,6 +1,6 @@
 import {isBookId,shaHex} from './epub-store.mjs';
 export const PDF_CHUNK=1024*1024;
-const MAX=160*PDF_CHUNK,LIMIT=1024*PDF_CHUNK;
+const MAX=256*PDF_CHUNK,LIMIT=2560*PDF_CHUNK;
 const key=(id,i)=>'pdf:'+id+':'+i;
 const headers={'Cache-Control':'private, no-store','X-Content-Type-Options':'nosniff'};
 const json=(data,status=200)=>Response.json(data,{status,headers});
@@ -71,10 +71,10 @@ export async function handlePdfStore(req,s){
   await t.delete(pendingKey);return json({aborted:true});
  });
  if(action!=='part')return fail(400,'Неизвестное действие.');
- const index=Number(u.searchParams.get('part')),hash=req.headers.get('x-pdf-part-sha256'),p=await s.get(pendingKey);
- if(!u.searchParams.has('part')||!Number.isSafeInteger(index)||index<0||!isBookId(hash)||req.headers.get('Content-Type')!=='application/octet-stream')return fail(400,'Недопустимая часть.');
- if(p?.id!==id||index>p.next||index>=p.parts)return fail(409,'Нарушена последовательность частей.');
- const size=Math.min(PDF_CHUNK,p.size-index*PDF_CHUNK);
+ const index=Number(u.searchParams.get('part')),count=Number(req.headers.get('x-pdf-count')??1),hash=req.headers.get('x-pdf-part-sha256'),p=await s.get(pendingKey);
+ if(!u.searchParams.has('part')||!Number.isSafeInteger(index)||index<0||!Number.isSafeInteger(count)||count<1||count>8||!isBookId(hash)||req.headers.get('Content-Type')!=='application/octet-stream')return fail(400,'Недопустимая часть.');
+ if(p?.id!==id||index>p.next||index+count>p.parts)return fail(409,'Нарушена последовательность частей.');
+ const size=Math.min(count*PDF_CHUNK,p.size-index*PDF_CHUNK);
  const data=await bounded(req,size);
  if(!data||await shaHex(data)!==hash)return fail(400,'Часть повреждена.');
  if(index===0&&!new TextDecoder().decode(data.subarray(0,1024)).includes('%PDF-'))return fail(400,'Неверный PDF.');
@@ -82,10 +82,16 @@ export async function handlePdfStore(req,s){
   const current=await t.get(pendingKey);
   if(current?.id!==id||current.size!==p.size||index>current.next)return fail(409,'Импорт изменился.');
   if(index<current.next){
-   const old=await t.get(key(id,index));
-   return old&&await shaHex(old)===hash?json({next:current.next}):fail(409,'Часть уже загружена с другими данными.');
+   if(index+count>current.next)return fail(409,'Часть пакета уже загружена.');
+   for(let j=0;j<count;j++){
+    const old=await t.get(key(id,index+j));
+    const incoming=data.subarray(j*PDF_CHUNK,(j+1)*PDF_CHUNK);
+    if(!old||old.byteLength!==incoming.byteLength||await shaHex(old)!==await shaHex(incoming))return fail(409,'Часть уже загружена с другими данными.');
+   }
+   return json({next:current.next});
   }
-  await t.put(key(id,index),data.buffer);current.next++;
+  for(let j=0;j<count;j++)await t.put(key(id,index+j),data.slice(j*PDF_CHUNK,(j+1)*PDF_CHUNK).buffer);
+  current.next+=count;
   await t.put(pendingKey,current);return json({next:current.next});
  });
 }
