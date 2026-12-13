@@ -1,0 +1,37 @@
+.epub-shelf-list{display:grid;gap:12px}
+.epub-shelf-list button.epub-continue{min-height:62px;text-align:left;display:grid;gap:4px;padding:12px}
+.epub-continue small{color:inherit;opacity:.72}
+.epub-covers{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(min(126px,100%),1fr))}
+.epub-card{display:grid;gap:6px;min-width:0}
+.epub-covers .epub-cover{color:#fff7ed;background:#554433;display:flex;flex-direction:column;justify-content:center;align-items:flex-start;gap:8px;min-height:150px;padding:14px;text-align:left;overflow-wrap:anywhere;border-radius:4px 11px 11px 4px;box-shadow:inset 4px 0 #ffffff31,2px 3px 8px #00000028}
+.epub-covers .epub-cover[data-color="1"]{background:#38585c}
+.epub-covers .epub-cover[data-color="2"]{background:#41385d}
+.epub-covers .epub-cover[data-color="3"]{background:#754334}
+.epub-cover span{font-size:.77rem;opacity:.88}
+.epub-card button:last-child{font-size:.82rem}
+dialog.epub-reader.epub-reader[open]{
+ --reader-bg:#fbfaf7;--reader-ink:#26221e;--reader-ui:#eeeae2;--reader-border:#d8d1c5;--reader-focus:#8b4b12;
+ margin:auto;padding:0;width:min(100%,760px);max-width:100%;height:min(98dvh,950px);max-height:100dvh;
+ display:grid;grid-template-rows:auto auto minmax(0,1fr) auto;overflow:hidden;
+ color:var(--reader-ink);background:var(--reader-bg);border-radius:18px;border:1px solid var(--reader-border);font-size:14px;
+}
+dialog.epub-reader.epub-reader[data-tone="sepia"]{--reader-bg:#f5e9d2;--reader-ink:#382b20;--reader-ui:#edddbd;--reader-border:#c9ae89}
+dialog.epub-reader.epub-reader[data-tone="night"]{--reader-bg:#171717;--reader-ink:#efeae1;--reader-ui:#2d2b28;--reader-border:#4d4840;--reader-focus:#f7d09e}
+.epub-reader>header{display:grid;grid-template-columns:auto minmax(0,1fr);align-items:center;gap:4px 12px;padding:9px 14px 5px}
+.epub-reader>header h2{margin:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:1.04rem}
+.epub-reader .epub-where{margin:0;grid-column:2;white-space:nowrap;text-overflow:ellipsis;overflow:hidden;font-size:.8rem;opacity:.75}
+.epub-toolbar{display:grid;grid-template-columns:minmax(0,1fr) auto auto minmax(72px,auto);align-items:center;gap:6px;padding:6px 14px 8px;border-bottom:1px solid var(--reader-border)}
+.epub-reader.epub-reader :is(button,select){margin:0;color:var(--reader-ink);background:var(--reader-ui);border:1px solid var(--reader-border);border-radius:9px;min-height:41px;padding:6px 8px;font-size:.88rem}
+.epub-reader.epub-reader :is(button,select,.epub-scroll):focus-visible{outline:2px solid var(--reader-focus);outline-offset:-2px}
+.epub-reader.epub-reader button:disabled{opacity:.55}
+.epub-reader .epub-scroll{height:100%;min-height:0;overflow:auto;overscroll-behavior:contain}
+.epub-text{font:400 var(--epub-size,20px)/1.62 Georgia,'Times New Roman',serif;max-width:68ch;margin:0 auto;padding:18px clamp(18px,5vw,45px) 25px;overflow-wrap:anywhere}
+.epub-text :is(h1,h2,h3,h4,h5,h6){color:inherit;line-height:1.23;margin:1.05em 0 .56em}
+.epub-text :is(p,blockquote,pre,dl,ol,ul){margin:.62em 0}
+.epub-text pre{white-space:pre-wrap}
+.epub-text table{width:100%;table-layout:fixed;border-collapse:collapse}
+.epub-text :is(td,th){border:1px solid var(--reader-border);padding:.26em}
+.epub-text blockquote{margin-inline:0;padding-inline-start:1em;border-inline-start:2px solid var(--reader-border)}
+.epub-reader.epub-reader>footer{position:static;transform:none;width:auto;color:inherit;background:var(--reader-bg);display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:8px;padding:6px 12px max(6px,env(safe-area-inset-bottom));border-top:1px solid var(--reader-border)}
+.epub-notice{margin:0;text-align:center;font-size:.7rem;line-height:1.2}
+@media (max-width:480px){dialog.epub-reader.epub-reader[open]{margin:0;max-height:100dvh;height:100dvh;border:0;border-radius:0}}

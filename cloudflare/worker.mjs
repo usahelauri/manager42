@@ -6,14 +6,17 @@ import taskEndpoint from '../bot/endpoints/tasks.js';
 import message from '../bot/handlers/message.js';
 import callback from '../bot/handlers/callback_query.js';
 import tick from '../bot/tasks/tick.js';
-import {metric,reserveReport,read,mutate} from './storage.mjs';
+import {metric,reserveReport,read,mutate,readerProgress} from './storage.mjs';
 import {actionMetric,period,reportTime,summary} from './metrics-core.mjs';
 import {direct,voiceFile,handleVoice,launchVoice} from './voice.mjs';
 import {calorieClock, CaloriesError, makeCalories} from './calories.mjs';
+import {ReaderProgressError} from './reader-progress.mjs';
+import {DiskError,makeDiskEpub} from './disk-epub.mjs';
 import {ReadingError,makeReading} from './reading.mjs';
 import {delegationDirectory} from '../bot/lib/directory.js';
 export {OlegState} from './storage.mjs';
 const reading=makeReading({owner:OWNER,read,mutate});
+const diskEpub=makeDiskEpub({owner:OWNER,read,mutate});
 const calories=makeCalories({owner:OWNER,read,mutate,send:x=>api.sendMessage(x),async canReceive(id,first){
  if(!await hasAccess(id))return false;
  if(!first)return true;
@@ -37,8 +40,8 @@ async function weekly(now){
 export default {
  async fetch(req,env,ctx){
   const path=new URL(req.url).pathname;
-  if(path==='/health')return json({service:'oleg',release:'reading-topic-shelves-v40',voiceConfigured:Boolean(env.AI),configured:Boolean(OWNER&&env.OLEG_BOT_TOKEN&&env.OLEG_WEBHOOK_SECRET)});
-  if(path!=='/api/tasks'&&path!=='/api/calories'&&path!=='/api/reading'&&path!=='/telegram/webhook')return env.ASSETS.fetch(req);
+  if(path==='/health')return json({service:'oleg',release:'private-epub-disk-reader-v41',voiceConfigured:Boolean(env.AI),configured:Boolean(OWNER&&env.OLEG_BOT_TOKEN&&env.OLEG_WEBHOOK_SECRET)});
+  if(path!=='/api/tasks'&&path!=='/api/calories'&&path!=='/api/reading'&&path!=='/api/reading-disk'&&path!=='/telegram/webhook')return env.ASSETS.fetch(req);
   if(req.method!=='POST')return error('Метод не поддерживается.',405);
   if(!OWNER||!env.OLEG_BOT_TOKEN||!env.OLEG_WEBHOOK_SECRET)return error('Приложение ещё не подключено.',503);
   if(path==='/telegram/webhook'&&!secureEqual(req.headers.get('X-Telegram-Bot-Api-Secret-Token'),env.OLEG_WEBHOOK_SECRET))return error('Доступ запрещён.',403);
@@ -51,9 +54,16 @@ export default {
   }catch{return error('Неверный запрос.',400);}
   let actor;
   try{
+   if(path==='/api/reading-disk'){
+    const actor=(await verifiedUser(body?.initData,env.OLEG_BOT_TOKEN))?.id;
+    if(actor!==OWNER)return error('Раздел доступен только владельцу.',403);
+    const result=await diskEpub(actor,body?.input);
+    return result instanceof Response?result:json(result);
+   }
    if(path==='/api/reading'){
     const actor=(await verifiedUser(body?.initData,env.OLEG_BOT_TOKEN))?.id;
     if(actor!==OWNER)return error('Раздел доступен только владельцу.',403);
+    if(body?.input?.action==='getReaderProgress'||body?.input?.action==='setReaderProgress')return json(await readerProgress(actor,body.input));
     return json(await reading(actor,body?.input));
    }
    if(path==='/api/calories'){
@@ -106,7 +116,8 @@ export default {
    note(ctx,actor,'bot');
    return json({ok:true});
   }catch(e){
-   if((path==='/api/calories'&&e instanceof CaloriesError)||(path==='/api/reading'&&e instanceof ReadingError))return error(e.message,400);
+   if(path==='/api/reading-disk'&&e instanceof DiskError)return error(e.message,400);
+   if((path==='/api/calories'&&e instanceof CaloriesError)||(path==='/api/reading'&&(e instanceof ReadingError||e instanceof ReaderProgressError)))return error(e.message,400);
    if(path==='/api/tasks'&&e instanceof EndpointError){note(ctx,actor,'invalid');return error(e.message,400);}
    note(ctx,actor,'failed');
    return error('Не удалось обработать запрос. Повторите позже.',503);

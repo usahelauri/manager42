@@ -1,9 +1,14 @@
 import {DurableObject,env} from 'cloudflare:workers';
 import {apply,empty} from './metrics-core.mjs';
+import {makeReaderProgress,validateReaderProgress,ReaderProgressError} from './reader-progress.mjs';
 const fresh=()=>({enabled:false,items:[],drafts:{},delivered:{},seq:0});
 export class OlegState extends DurableObject {
  async fetch(request){
   const path=new URL(request.url).pathname;
+  if(path==='/epub-progress'&&request.method==='POST'){
+   try{return Response.json(await makeReaderProgress(this.ctx.storage,validateReaderProgress(await request.json())));}
+   catch(e){if(e instanceof ReaderProgressError)return new Response(null,{status:400});throw e;}
+  }
   if(path==='/voice'&&request.method==='POST'){
    const input=await request.json();
    const value=await this.ctx.storage.transaction(async txn=>{
@@ -97,5 +102,12 @@ export async function reserveReport(owner,week,release=false){
 export async function voiceState(user,input){
  const r=await stub(user).fetch('https://storage.invalid/voice',{method:'POST',body:JSON.stringify(input)});
  if(!r.ok)throw new Error('Voice storage unavailable');
+ return r.json();
+}
+
+export async function readerProgress(owner,input){
+ const r=await stub(owner).fetch('https://storage.invalid/epub-progress',{method:'POST',body:JSON.stringify(input)});
+ if(r.status===400)throw new ReaderProgressError('Не удалось сохранить позицию чтения.');
+ if(!r.ok)throw Error('Reader progress unavailable');
  return r.json();
 }
