@@ -493,7 +493,9 @@ test('morning news is once per account across calendar days, and expires',async(
   assert.deepEqual(readingNews.map(m=>m.chat_id).sort(),[owner,guest,other].sort());
   assert.equal(news.length,4);
   for(const item of news)assert.equal(Object.hasOwn(item,'announcements'),false);
-  assert.equal(Object.keys((await read(owner)).morningNewsSent).length,2);
+  assert.equal(Object.keys((await read(owner)).morningNewsSent).length,3);
+  const notesNews=news.filter(m=>m.text.includes('появились «Важные заметки»'));
+  assert.deepEqual(notesNews.map(m=>m.chat_id).sort(),[owner,guest,other].sort());
   assert.equal(sent.filter(m=>m.chat_id===owner&&m.text.includes('План на')).length,6);
   assert.equal(sent.filter(m=>m.chat_id===other&&m.text.includes('План на')).length,2);
  }finally{Date.now=old;}

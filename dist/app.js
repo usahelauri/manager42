@@ -1,5 +1,5 @@
 import {goalCard} from './goals.js?v=33';
-import {openOwnerSpaces} from './calories.js?v=57';
+import {openOwnerSpaces} from './calories.js?v=62';
 import {cats,themes,profileState,changePreference,userCategories,sortCategory,levels,repeats,local,taskFields,newTask,finishTask,removeCompleted,finishedLate,upcomingDays,isLate,laterTasks,updateTask,parseLocal,ruleFor,weekdayNames,scheduledDue} from './core.js?v=33';
 const $=s=>document.querySelector(s), root=$('#content'), editor=$('#editor'), form=$('#form');
 const deleteDialog=$('#deleteDialog');
@@ -143,7 +143,7 @@ function render(){
 
  if(active==='done'){
   const personal=done.filter(d=>d.category!=='shots'), shots=done.filter(d=>d.category==='shots');
-  list('К прянику',personal,'Пока нет задач к прянику.');
+  list('Выполнено',personal,'Пока нет выполненных задач.');
   if(shots.length)list((state.categories??cats).shots,shots,'');
  }
  if(active==='late')list(null,overdue,'Нет просроченных задач.');

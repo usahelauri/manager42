@@ -3,10 +3,30 @@ import {apply,empty} from './metrics-core.mjs';
 import {makeReaderProgress,validateReaderProgress,ReaderProgressError} from './reader-progress.mjs';
 import {handleEpubStore} from './epub-store.mjs';
 import {handlePdfStore} from './pdf-store.mjs';
+import {userCategories} from '../bot/lib/core.js';
+import {NotesError,updateNotes} from './notes.mjs';
 const fresh=()=>({enabled:false,items:[],drafts:{},delivered:{},seq:0});
 export class OlegState extends DurableObject {
  async fetch(request){
   const path=new URL(request.url).pathname;
+  if(path==='/notes'&&request.method==='POST'){
+   try{
+    const {input,legacy}=await request.json();
+    const data=await this.ctx.storage.transaction(async txn=>{
+     const snapshot=await txn.get('snapshot');
+     const result=updateNotes(await txn.get('important-notes')??[],userCategories(snapshot?.data,legacy===true),input);
+     if(result.changed){
+      if(result.notes.length)await txn.put('important-notes',result.notes);
+      else await txn.delete('important-notes');
+     }
+     return {notes:result.notes,categories:result.categories};
+    });
+    return Response.json(data);
+   }catch(e){
+    if(e instanceof NotesError)return Response.json({error:e.message},{status:e.status});
+    throw e;
+   }
+  }
   if(path==='/pdf-library')return handlePdfStore(request,this.ctx.storage);
   if(path==='/epub-library')return handleEpubStore(request,this.ctx.storage);
   if(path==='/epub-progress'&&request.method==='POST'){
@@ -92,6 +112,9 @@ export async function mutate(owner,fn){
  throw new Error('Одновременное изменение. Повторите ещё раз.');
 }
 
+export function privateNotes(owner,input,legacy){
+ return stub(owner).fetch('https://storage.invalid/notes',{method:'POST',body:JSON.stringify({input,legacy})});
+}
 export async function metric(user,input){
  const r=await stub(user).fetch('https://storage.invalid/metrics',{method:'POST',body:JSON.stringify(input)});
  if(!r.ok)throw new Error('Metrics unavailable');

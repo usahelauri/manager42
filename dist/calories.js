@@ -29,6 +29,18 @@ export function openOwnerSpaces(initData,route,{isOwner=true,scope=""}={}){
  const choice=el('div',null,'cal-choice');
  const tasks=button('Задачи',()=>space.d.close());
  const diaryButton=button('Отчёт калорий',()=>{space.d.close();main.d.showModal();void load();},'primary');
+ let notes;
+ async function openNotes(){
+  if(notesButton.disabled)return;
+  notesButton.disabled=true;readingError.textContent='';
+  try{
+   notes??=Promise.all([import('./important-notes.js?v=1'),readingStyle('./important-notes.css?v=1')])
+    .then(([mod])=>mod.createImportantNotes(initData)).catch(e=>{notes=null;throw e;});
+   const open=await notes;space.d.close();await open();
+  }catch{readingError.textContent='Не удалось открыть заметки. Попробуйте ещё раз.';if(!space.d.open)space.d.showModal();}
+  finally{notesButton.disabled=false;}
+ }
+ const notesButton=button('Важные заметки',()=>void openNotes());
  let reading;
  async function openReading(){
   if(readingButton.disabled)return;
@@ -44,7 +56,7 @@ export function openOwnerSpaces(initData,route,{isOwner=true,scope=""}={}){
  }
  const readingButton=button('Саморазвитие',()=>void openReading());
  const readingError=el('p',null,'cal-error');readingError.dataset.readingError='';readingError.setAttribute('role','alert');
- choice.append(tasks);if(isOwner)choice.append(diaryButton);choice.append(readingButton);space.p.append(choice,readingError);
+ choice.append(tasks,notesButton);if(isOwner)choice.append(diaryButton);choice.append(readingButton);space.p.append(choice,readingError);
  const switcher=document.querySelector('#spaces');
  switcher.hidden=false;switcher.onclick=()=>space.d.showModal();
  if(!isOwner){if(route==='reading')openReading();return;}

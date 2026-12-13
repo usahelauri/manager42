@@ -6,7 +6,7 @@ import {tasksForVerifiedAccount} from '../bot/endpoints/tasks.js';
 import message from '../bot/handlers/message.js';
 import callback from '../bot/handlers/callback_query.js';
 import tick from '../bot/tasks/tick.js';
-import {metric,reserveReport,read,mutate,readerProgress,epubLibrary,pdfLibrary} from './storage.mjs';
+import {metric,reserveReport,read,mutate,readerProgress,epubLibrary,pdfLibrary,privateNotes} from './storage.mjs';
 import {actionMetric,period,reportTime,summary} from './metrics-core.mjs';
 import {direct,voiceFile,handleVoice,launchVoice} from './voice.mjs';
 import {calorieClock, CaloriesError, makeCalories} from './calories.mjs';
@@ -78,7 +78,7 @@ export default {
    if(!['GET','HEAD'].includes(req.method))return error('Метод не поддерживается.',405);
    return new Response(null,{status:302,headers:{Location:appLink(),'Cache-Control':'no-store','Referrer-Policy':'no-referrer'}});
   }
-  if(path==='/health')return json({service:'oleg',release:'oleg-phrase-emoji-v61',voiceConfigured:Boolean(env.AI),configured:Boolean(OWNER&&env.OLEG_BOT_TOKEN&&env.OLEG_WEBHOOK_SECRET)});
+  if(path==='/health')return json({service:'oleg',release:'important-notes-v62',voiceConfigured:Boolean(env.AI),configured:Boolean(OWNER&&env.OLEG_BOT_TOKEN&&env.OLEG_WEBHOOK_SECRET)});
   if(path==='/api/reading-import'||path==='/api/reading-pdf-import'){
    const key=req.headers.get('X-Oleg-Epub-Key');
    if(req.method!=='PUT'||!OWNER||Date.now()>deadline||!key||!/^[a-f0-9]{64}$/.test(key)||!secureEqual(await shaHex(new TextEncoder().encode(key)),digest))return error('Доступ запрещён.',403);
@@ -88,7 +88,7 @@ export default {
    }
    return epubLibrary(OWNER,{init:{method:'PUT',body:req.body,headers:{'Content-Type':req.headers.get('Content-Type')??'','x-epub-size':req.headers.get('x-epub-size')??'','x-epub-title':req.headers.get('x-epub-title')??''}}});
   }
-  if(path!=='/api/tasks'&&path!=='/api/calories'&&path!=='/api/reading'&&path!=='/api/reading-disk'&&path!=='/api/reading-library'&&path!=='/telegram/webhook')return env.ASSETS.fetch(req);
+  if(path!=='/api/tasks'&&path!=='/api/notes'&&path!=='/api/calories'&&path!=='/api/reading'&&path!=='/api/reading-disk'&&path!=='/api/reading-library'&&path!=='/telegram/webhook')return env.ASSETS.fetch(req);
   if(req.method!=='POST')return error('Метод не поддерживается.',405);
   if(!OWNER||!env.OLEG_BOT_TOKEN||!env.OLEG_WEBHOOK_SECRET)return error('Приложение ещё не подключено.',503);
   if(path==='/telegram/webhook'&&!secureEqual(req.headers.get('X-Telegram-Bot-Api-Secret-Token'),env.OLEG_WEBHOOK_SECRET))return error('Доступ запрещён.',403);
@@ -101,6 +101,12 @@ export default {
   }catch{return error('Неверный запрос.',400);}
   let actor;
   try{
+   if(path==='/api/notes'){
+    const user=(await verifiedUser(body?.initData,env.OLEG_BOT_TOKEN))?.id;
+    if(!await hasAccess(user))return error('Доступ по приглашению.',403);
+    const result=await privateNotes(user,body?.input,user===OWNER);
+    return json(await result.json(),result.status);
+   }
    if(path==='/api/reading-library'){
     const actor=(await verifiedUser(body?.initData,env.OLEG_BOT_TOKEN))?.id;
     if(!await hasAccess(actor))return error('Доступ по приглашению.',403);
