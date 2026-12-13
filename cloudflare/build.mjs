@@ -5,6 +5,8 @@ await mkdir(out,{recursive:true});
 await cp('dist',out+'/assets',{recursive:true});
 await cp('tgcloud',out+'/bot',{recursive:true});
 await cp('cloudflare',out+'/runtime',{recursive:true,filter:s=>!s.endsWith('build.mjs')});
+const readingPath=out+'/runtime/reading.mjs';
+await writeFile(readingPath,(await readFile(readingPath,'utf8')).replace('../dist/reading-topics.js','../assets/reading-topics.js'));
 for(const name of ['handlers','endpoints','tasks']){
  for(const file of await readdir(out+'/bot/'+name)){
   const p=out+'/bot/'+name+'/'+file;

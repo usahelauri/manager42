@@ -1,4 +1,4 @@
-import {createReading} from './reading.js?v=2';
+import {createReading} from './reading.js?v=3';
 const el=(tag,text,cls)=>{const a=document.createElement(tag);if(text!=null)a.textContent=text;if(cls)a.className=cls;return a;};
 const button=(text,handler,cls='minor')=>{const b=el('button',text,cls);b.type='button';b.onclick=handler;return b;};
 const fmt=new Intl.NumberFormat('ru-RU',{maximumFractionDigits:2});

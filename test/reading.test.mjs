@@ -52,3 +52,22 @@ test('a large personal catalogue can be imported in batches without resetting ex
  await assert.rejects(api(101,{action:'import',text:'Новый том'+'а'.repeat(181)}));
  assert.equal((await api(101,{action:'list'})).books.length,801);
 });
+test('book shelves support classified imports and changing a topic without losing reading status',async()=>{
+ const {topicFor}=await import('../dist/reading-topics.js');
+ const api=setup().create();
+ assert.equal(topicFor({title:'Богатый папа, бедный папа'}),'money');
+ assert.equal(topicFor({title:'Атомные привычки'}),'habits');
+ assert.equal(topicFor({title:'Пять языков любви для детей'}),'relationships');
+ assert.equal(topicFor({title:'Без подсказки'}),'other');
+ let data=await api(101,{action:'import',text:'Книга без темы\nЗдоровье'});
+ const first=data.books[0].id;
+ await api(101,{action:'setRead',id:first,read:true});
+ data=await api(101,{action:'import',text:'mind | Книга без темы\nfamily | Книга без темы\nhealth | Здоровье'});
+ assert.equal(data.categorized,2);
+ assert.equal(data.added,0);
+ assert.deepEqual(data.books[0],{id:first,title:'Книга без темы',read:true,topic:'mind'});
+ await assert.rejects(api(102,{action:'setTopic',id:first,topic:'work'}),/только владельцу/);
+ await assert.rejects(api(101,{action:'setTopic',id:first,topic:'constructor'}),/выберите тему/i);
+ data=await api(101,{action:'setTopic',id:first,topic:'work'});
+ assert.deepEqual(data.books[0],{id:first,title:'Книга без темы',read:true,topic:'work'});
+});

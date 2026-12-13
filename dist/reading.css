@@ -6,3 +6,10 @@
 .reading-row span{min-width:0;line-height:1.35}
 .reading-dialog textarea{display:block;width:100%;margin-top:5px;padding:8px 10px;resize:vertical;font:inherit;color:var(--fg);background:var(--surface);border:1px solid var(--line);border-radius:8px}
 .reading-dialog [role=status]:empty{display:none}
+.reading-shelves{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,150px),1fr));gap:8px}
+.reading-shelves .reading-shelf{display:flex;align-items:center;justify-content:space-between;gap:8px;text-align:left;min-height:48px;color:var(--fg)}
+.reading-shelf span{flex:none}
+.reading-list li{display:flex;align-items:center;gap:8px}
+.reading-list li>.reading-row{flex:1;min-width:0;overflow-wrap:anywhere}
+.reading-book-topic{display:block}
+.reading-change-topic{flex:none}
