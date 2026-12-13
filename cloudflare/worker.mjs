@@ -6,7 +6,7 @@ import taskEndpoint from '../bot/endpoints/tasks.js';
 import message from '../bot/handlers/message.js';
 import callback from '../bot/handlers/callback_query.js';
 import tick from '../bot/tasks/tick.js';
-import {metric,reserveReport,read,mutate,readerProgress,epubLibrary} from './storage.mjs';
+import {metric,reserveReport,read,mutate,readerProgress,epubLibrary,pdfLibrary} from './storage.mjs';
 import {actionMetric,period,reportTime,summary} from './metrics-core.mjs';
 import {direct,voiceFile,handleVoice,launchVoice} from './voice.mjs';
 import {calorieClock, CaloriesError, makeCalories} from './calories.mjs';
@@ -42,10 +42,14 @@ async function weekly(now){
 export default {
  async fetch(req,env,ctx){
   const path=new URL(req.url).pathname;
-  if(path==='/health')return json({service:'oleg',release:'private-epub-library-v44',voiceConfigured:Boolean(env.AI),configured:Boolean(OWNER&&env.OLEG_BOT_TOKEN&&env.OLEG_WEBHOOK_SECRET)});
-  if(path==='/api/reading-import'){
+  if(path==='/health')return json({service:'oleg',release:'private-pdf-library-v45',voiceConfigured:Boolean(env.AI),configured:Boolean(OWNER&&env.OLEG_BOT_TOKEN&&env.OLEG_WEBHOOK_SECRET)});
+  if(path==='/api/reading-import'||path==='/api/reading-pdf-import'){
    const key=req.headers.get('X-Oleg-Epub-Key');
    if(req.method!=='PUT'||!OWNER||Date.now()>deadline||!key||!/^[a-f0-9]{64}$/.test(key)||!secureEqual(await shaHex(new TextEncoder().encode(key)),digest))return error('Доступ запрещён.',403);
+   if(path==='/api/reading-pdf-import'){
+    const q=new URL(req.url).searchParams;
+    return pdfLibrary(OWNER,Object.fromEntries(['id','action','part'].filter(k=>q.has(k)).map(k=>[k,q.get(k)])),{method:'PUT',body:req.body,headers:req.headers});
+   }
    return epubLibrary(OWNER,{init:{method:'PUT',body:req.body,headers:{'Content-Type':req.headers.get('Content-Type')??'','x-epub-size':req.headers.get('x-epub-size')??'','x-epub-title':req.headers.get('x-epub-title')??''}}});
   }
   if(path!=='/api/tasks'&&path!=='/api/calories'&&path!=='/api/reading'&&path!=='/api/reading-disk'&&path!=='/api/reading-library'&&path!=='/telegram/webhook')return env.ASSETS.fetch(req);
@@ -64,7 +68,17 @@ export default {
    if(path==='/api/reading-library'){
     const actor=(await verifiedUser(body?.initData,env.OLEG_BOT_TOKEN))?.id;
     if(actor!==OWNER)return error('Раздел доступен только владельцу.',403);
-    if(body?.input?.action==='list')return epubLibrary(actor);
+    if(body?.input?.action==='list'){
+     const [epub,pdf]=await Promise.all([epubLibrary(actor),pdfLibrary(actor)]);
+     if(!epub.ok)return epub;
+     if(!pdf.ok)return pdf;
+     return json({books:[...(await epub.json()).books,...(await pdf.json()).books]});
+    }
+    if(body?.input?.action==='pdfRange'&&isBookId(body.input.id)&&Number.isSafeInteger(body.input.start)&&Number.isSafeInteger(body.input.end)){
+     const {id,start,end}=body.input;
+     return pdfLibrary(actor,{id,start,end});
+    }
+
     if(body?.input?.action==='open'&&isBookId(body.input.id))return epubLibrary(actor,{id:body.input.id});
     return error('Неизвестное действие.',400);
    }

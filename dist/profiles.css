@@ -146,3 +146,9 @@
 #ruleFields input,#ruleFields select{width:100%;min-width:0}
 #ruleHint{font-size:13px;color:var(--secondary);margin:0}
 #form .cols #clear{align-self:end}
+
+.private-pdf-controls{display:flex;align-items:center;gap:.45rem;flex-wrap:wrap}
+.private-pdf-controls[hidden]{display:none}
+.private-pdf-controls input{width:5.25rem}
+.private-pdf-page{overflow:auto;max-height:70dvh;overscroll-behavior:contain}
+.private-pdf-page canvas{display:block;max-width:none;max-height:none;height:auto;margin-inline:auto;background:#fff}

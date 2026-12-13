@@ -1,4 +1,5 @@
 import {bookKey,bookTopics,topicFor} from './reading-topics.js?v=1';
+import {openPrivatePdf} from './private-pdf-reader.js?v=1';
 const make=(tag,text,cls)=>{const a=document.createElement(tag);if(text!=null)a.textContent=text;if(cls)a.className=cls;return a;};
 const button=(text,action,cls='minor')=>{const b=make('button',text,cls);b.type='button';b.onclick=action;return b;};
 export function createPrivateLibrary(initData,openBlob){
@@ -8,14 +9,15 @@ export function createPrivateLibrary(initData,openBlob){
  const body=make('div',null,'cal-content'),status=make('p',null,'cal-error');status.setAttribute('role','status');
  panel.append(header,body,status);dialog.append(panel);document.body.append(dialog);
  let entries=[],busy=false;
- async function call(input,binary=false){
-  const res=await fetch('/api/reading-library',{method:'POST',headers:{'Content-Type':'application/json'},cache:'no-store',body:JSON.stringify({initData,input})});
+ async function call(input,binary=false,signal){
+  const progress=input.action==='setReaderProgress'||input.action==='getReaderProgress';
+  const res=await fetch(progress?'/api/reading':'/api/reading-library',{signal,method:'POST',headers:{'Content-Type':'application/json'},cache:'no-store',body:JSON.stringify({initData,input})});
   if(!res.ok){
    let message='Библиотека недоступна. Попробуйте ещё раз.';
    try{message=(await res.json()).error||message;}catch{}
    throw Error(message);
   }
-  return binary?res.blob():res.json();
+  return binary==='range'?res.arrayBuffer():binary?res.blob():res.json();
  }
  function render(){
   const search=make('input'),grid=make('div'),select=make('select');
@@ -26,7 +28,7 @@ export function createPrivateLibrary(initData,openBlob){
   for(const [id,title] of Object.entries(bookTopics))if(counts.has(id)){
    const option=make('option',title+' · '+counts.get(id));option.value=id;select.append(option);
   }
-  body.replaceChildren(make('p','EPUB в вашей закрытой библиотеке: '+entries.length,'cal-muted'),search,select,grid);
+  body.replaceChildren(make('p','Книг в вашей закрытой библиотеке: '+entries.length,'cal-muted'),search,select,grid);
   search.oninput=select.onchange=paint;paint();
   function paint(){
    const q=bookKey(search.value).trim(),group=select.value;
@@ -37,11 +39,15 @@ export function createPrivateLibrary(initData,openBlob){
    const more=button('Показать ещё',add);
    function add(){
     for(const entry of items.slice(end,end+60)){
-     const b=button(entry.title,async()=>{
+     const b=button(entry.format==='pdf'?entry.title+' · PDF':entry.title,async()=>{
       if(busy)return;busy=b.disabled=true;status.textContent='Открываю книгу…';
       try{
-       const bytes=await call({action:'open',id:entry.id},true);
-       if(dialog.open)await openBlob(bytes,entry.title+'.epub');
+       if(entry.format==='pdf'){
+        if(dialog.open)await openPrivatePdf(entry,(start,end,signal)=>call({action:'pdfRange',id:entry.id,start,end},'range',signal),call);
+       }else{
+        const bytes=await call({action:'open',id:entry.id},true);
+        if(dialog.open)await openBlob(bytes,entry.title+'.epub');
+       }
        status.textContent='';
       }catch(e){status.textContent=e.message;}finally{busy=b.disabled=false;}
      },'minor reading-shelf');shelf.append(b);

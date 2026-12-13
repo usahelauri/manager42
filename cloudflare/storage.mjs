@@ -2,10 +2,12 @@ import {DurableObject,env} from 'cloudflare:workers';
 import {apply,empty} from './metrics-core.mjs';
 import {makeReaderProgress,validateReaderProgress,ReaderProgressError} from './reader-progress.mjs';
 import {handleEpubStore} from './epub-store.mjs';
+import {handlePdfStore} from './pdf-store.mjs';
 const fresh=()=>({enabled:false,items:[],drafts:{},delivered:{},seq:0});
 export class OlegState extends DurableObject {
  async fetch(request){
   const path=new URL(request.url).pathname;
+  if(path==='/pdf-library')return handlePdfStore(request,this.ctx.storage);
   if(path==='/epub-library')return handleEpubStore(request,this.ctx.storage);
   if(path==='/epub-progress'&&request.method==='POST'){
    try{return Response.json(await makeReaderProgress(this.ctx.storage,validateReaderProgress(await request.json())));}
@@ -119,4 +121,11 @@ export async function epubLibrary(owner,options={}){
  const url=new URL('https://storage.invalid/epub-library');
  if(options.id)url.searchParams.set('id',options.id);
  return bucket.fetch(url,options.init);
+}
+
+export async function pdfLibrary(owner,options={},init){
+ const bucket=env.OLEG_STATE.get(env.OLEG_STATE.idFromName('private-pdf:'+owner));
+ const url=new URL('https://storage.invalid/pdf-library');
+ for(const [k,v] of Object.entries(options))url.searchParams.set(k,String(v));
+ return bucket.fetch(url,init);
 }

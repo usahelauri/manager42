@@ -19,7 +19,7 @@ export function createReading(initData){
 
 
  const openPrivateLibrary=()=>{
-  privateLibrary??=import('./private-epub-library.js?v=1').then(m=>m.createPrivateLibrary(initData,async(blob,name)=>(await getEpubReader()).importBlob(blob,name,{readNow:true}))).catch(e=>{privateLibrary=null;throw e;});
+  privateLibrary??=import('./private-epub-library.js?v=2').then(m=>m.createPrivateLibrary(initData,async(blob,name)=>(await getEpubReader()).importBlob(blob,name,{readNow:true}))).catch(e=>{privateLibrary=null;throw e;});
   void privateLibrary.then(open=>open()).catch(()=>{notice.textContent='Не удалось открыть библиотеку.';});
  };
  async function call(input){
