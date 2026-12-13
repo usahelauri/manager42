@@ -10,7 +10,7 @@ import { reminderLine } from '../lib/reminder-voice.js';
 // copy under a new ID, with a limited delivery window in the morning digest.
 const morningAnnouncements=[
  {id:'digest-news-once',from:'2026-12-13',through:'2026-12-15',text:'«Что нового» теперь появляется в утренней сводке только один раз для каждого обновления.'},
- {id:'reading-library-access-v52',from:'2026-12-14',through:'2026-12-17',text:'В разделе «Саморазвитие» открылась библиотека. Книги можно читать в приложении или получить файлом в личном чате с Олегом, если файл не больше 50 МБ. Открытые книги сохраняются в «К прочтению». Там же есть подсказка «Как пользоваться». Список, отметки и прогресс видны только вам.'},
+ {id:'reading-library-access-v52',from:'2026-12-14',through:'2026-12-17',text:'В разделе «Саморазвитие» открылась библиотека. Книги можно читать в приложении или получить файлом в личном чате с Олегом, если файл не больше 50 МБ. Открытые книги сохраняются в «К прочтению». Там же есть подсказка «Как пользоваться». Список, отметки и прогресс видны только вам. В напоминаниях теперь видны время до дедлайна и цвет важности.'},
 ];
 const nightPrompt='Какие задачи поставим, чтобы в ближайшее время получить новые результаты?';
 function eveningText(state,legacy){
@@ -106,10 +106,8 @@ async function tickUser(input,user,now,people){
   await once(user,ev.id,now,live=>{
    const t=live.items.find(x=>x.id===item.id);
    if(!t||reminder(t,now)?.id!==ev.id)return null;
-   const timing=ev.late?'ПРОСРОЧКА':'за '+ev.label;
-   const icon=ev.late?'🚨':ev.lead<=15?'⏰':t.priority==='red'||ev.lead<=60?'⚠️':t.priority==='yellow'?'🔔':'⏳';
    const voice=user===OWNER?(t.lastMissedDue!=null&&!ev.late?missedMoveLine(t)+' '+reminderLine(t,ev):reminderLine(t,ev)):ev.late?'Задача ещё открыта. Отметьте её, когда закончите.':'Проверьте, всё ли идёт по плану.';
-   const text=reminderText(t,userCategories(live,user===OWNER),icon,voice,timing);
+   const text=reminderText(t,userCategories(live,user===OWNER),voice,ev);
    return {text,reply_markup:reminderKeyboard(t,now)};
   });
  }

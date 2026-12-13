@@ -26,11 +26,21 @@ const taskDetails=(f,categories=cats)=>{
  return ['Категория: '+(categories[f.category]??'Личное'),'Важность: '+levels[f.priority],(rule?'Ближайший срок: ':'Срок: ')+when(f.due),...(cadence?['Повтор: '+cadence]:[])].join('\n');
 };
 export const taskText=(f,categories)=> (f.delegated?'Поручение: ':'Задача: ')+f.title+'\n'+taskDetails(f,categories);
-export const reminderText=(f,categories,icon,voice,timing)=>[
- italic(icon+' ('+voice+')'),
- bold(simple(f.title).toLocaleUpperCase('ru')),
- (f.delegated?'Поручение':'Напоминание')+' · '+timing+'\n'+italic(taskDetails(f,categories))
-].join('\n\n');
+const priorityEmoji={green:'🟢',yellow:'🟡',red:'🔴'};
+const reminderTiming={
+ 10080:'📅 Осталась неделя',4320:'📅 Осталось 3 дня',2880:'📅 Осталось 2 дня',
+ 1440:'📅 Остался 1 день',360:'⏳ Осталось 6 часов',60:'⏰ Остался 1 час',15:'⏱ Осталось 15 минут'
+};
+export const reminderText=(f,categories,voice,ev)=>{
+ const timing=ev.late?'🚨 ПРОСРОЧКА':reminderTiming[ev.lead]??('📅 За '+ev.label);
+ const details=taskDetails(f,categories).split('\n').map(line=>{
+  if(line.startsWith('Важность:')&&priorityEmoji[f.priority])return priorityEmoji[f.priority]+' '+line;
+  if(/^(?:Ближайший )?срок:/iu.test(line))return '📅 '+line;
+  return line;
+ });
+ if(f.delegated)details.unshift('Поручение');
+ return [bold('НАПОМИНАНИЕ · '+timing),italic('('+voice+')'),bold(simple(f.title).toLocaleUpperCase('ru')),italic(details.join('\n'))].join('\n\n');
+};
 export const compose=(speech,details,after)=>[bold(speech),details&&italic(details),after&&bold(after)].filter(Boolean).join('\n\n\n');
 export const doneKey=(item)=>({text:'✓ Выполнено',callback_data:'done:'+item.id+':'+item.occ});
 export const actionLink=(text,route)=>{

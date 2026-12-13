@@ -101,7 +101,7 @@ test('private scheduled reminders escalate by priority and rotate after the dead
   for(const [i,priority] of priorities.entries())await app({action:'create',nonce:'tone-request-'+String(i),task:{title:'Тест тона '+priority,category:'personal',priority,repeat:'none',due:'2026-12-09T17:00'}},ctx);
   const items=(await app({action:'list'},ctx)).items;
   const firstLine=m=>m.text.split('\n')[0];
-  for(const lead of [10080,360,60,15]){
+  for(const lead of [10080,1440,360,60,15]){
    const before=sent.length;
    Date.now=()=>due-lead*60000;
    await tick({});
@@ -109,9 +109,11 @@ test('private scheduled reminders escalate by priority and rotate after the dead
    assert.equal(out.length,3);
    for(const t of items){
     const m=out.find(m=>m.text.includes(bold(t.title.toUpperCase())));
-    const emoji=lead===15?'⏰':t.priority==='red'||lead===60?'⚠️':t.priority==='yellow'?'🔔':'⏳';
-    assert.equal(firstLine(m),italic(emoji+' ('+reminderLine(t,{lead})+')'));
-    assert.match(m.text,/^<i>[^\n]*<\/i>\n\n<b>[^\n]*<\/b>\n\nНапоминание · за [^\n]+\n<i>Категория: /u);
+    const markers={10080:'📅 Осталась неделя',1440:'📅 Остался 1 день',360:'⏳ Осталось 6 часов',60:'⏰ Остался 1 час',15:'⏱ Осталось 15 минут'};
+    assert.equal(firstLine(m),bold('НАПОМИНАНИЕ · '+markers[lead]));
+    assert.equal(m.text.split('\n')[2],italic('('+reminderLine(t,{lead})+')'));
+    assert.match(m.text,/\n\n<b>[^\n]*<\/b>\n\n<i>Категория: /u);
+    assert.ok(m.text.includes({green:'🟢',yellow:'🟡',red:'🔴'}[t.priority]+' Важность: '));
     assert.equal(m.parse_mode,'HTML');
     assert.equal(m.reply_markup.inline_keyboard[0][0].callback_data,'done:'+t.id+':1');
     assert.equal(m.chat_id,owner);
@@ -120,7 +122,7 @@ test('private scheduled reminders escalate by priority and rotate after the dead
   }
   Date.now=()=>due;
   await tick({});
-  const prior=new Map(items.map(t=>[t.id,firstLine(sent.slice(-3).find(m=>m.text.includes(bold(t.title.toUpperCase()))))]));
+  const prior=new Map(items.map(t=>[t.id,sent.slice(-3).find(m=>m.text.includes(bold(t.title.toUpperCase()))).text.split('\n')[2]]));
   await click('done:'+items[0].id+':1');
   Date.now=()=>due+3600000;
   let before=sent.length;
@@ -130,8 +132,8 @@ test('private scheduled reminders escalate by priority and rotate after the dead
   for(const t of items.slice(1)){
    const m=sent.slice(before).find(m=>m.text.includes(bold(t.title.toUpperCase())));
    assert.match(m.text,/ПРОСРОЧКА/);
-   assert.match(firstLine(m),/^<i>🚨 \(/u);
-   assert.notEqual(firstLine(m),prior.get(t.id));
+   assert.equal(firstLine(m),bold('НАПОМИНАНИЕ · 🚨 ПРОСРОЧКА'));
+   assert.notEqual(m.text.split('\n')[2],prior.get(t.id));
   }
  }finally{Date.now=old;}
 });
@@ -168,7 +170,7 @@ test('allowlisted accounts do not share tasks, drafts, categories, theme, onboar
   assert.deepEqual(o.items.map(t=>t.title),['Личное владельца']);
   assert.equal(o.categories[cat],undefined);assert.equal(o.theme,'neutral');assert.equal(o.tutorialDone,false);
   await tick({});
-  const alerts=sent.filter(m=>m.text.includes('Напоминание ·'));
+  const alerts=sent.filter(m=>m.text.includes('НАПОМИНАНИЕ ·'));
   assert.equal(alerts.length,2);
   assert.match(alerts.find(m=>m.chat_id===owner).text,/ЛИЧНОЕ ВЛАДЕЛЬЦА/);
   assert.match(alerts.find(m=>m.chat_id===guest).text,/ЛИЧНОЕ ГОСТЯ/);
@@ -458,11 +460,13 @@ test('measurable category goals keep stable ownership, handle decrease and appea
 
 test('reminders emphasize the title only, preserving metadata and escaping text',()=>{
  const t={title:'Купить ёлку <3 & гирлянду',category:'custom',priority:'yellow',repeat:'none',due:parseLocal('2026-12-11T18:00')};
- const msg=reminderText(t,{custom:'Дела & дом'},'⏳','Сверь <срок>','за 6 часов');
- assert.equal(msg,italic('⏳ (Сверь <срок>)')+'\n\n<b>КУПИТЬ ЁЛКУ &lt;3 &amp; ГИРЛЯНДУ</b>\n\nНапоминание · за 6 часов\n<i>Категория: Дела &amp; дом\nВажность: Важная\nСрок: 11.12.2026 в 18:00</i>');
- const delegated=reminderText({...t,delegated:true},{},'🚨','Срок вышел','ПРОСРОЧКА');
- assert.match(delegated,/Поручение · ПРОСРОЧКА/);
+ const msg=reminderText(t,{custom:'Дела & дом'},'Сверь <срок>',{lead:360});
+ assert.equal(msg,bold('НАПОМИНАНИЕ · ⏳ Осталось 6 часов')+'\n\n'+italic('(Сверь <срок>)')+'\n\n<b>КУПИТЬ ЁЛКУ &lt;3 &amp; ГИРЛЯНДУ</b>\n\n<i>Категория: Дела &amp; дом\n🟡 Важность: Важная\n📅 Срок: 11.12.2026 в 18:00</i>');
+ const delegated=reminderText({...t,delegated:true},{},'Срок вышел',{late:true});
+ assert.match(delegated,/^<b>НАПОМИНАНИЕ · 🚨 ПРОСРОЧКА<\/b>/u);
+ assert.match(delegated,/<i>Поручение\n📅 Срок:/u);
  assert.doesNotMatch(delegated,/Категория:|Важность:/);
+
 });
 
 test('morning news is once per account across calendar days, and expires',async()=>{
