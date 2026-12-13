@@ -1,5 +1,5 @@
 import {goalCard} from './goals.js?v=33';
-import {openOwnerSpaces} from './calories.js?v=54';
+import {openOwnerSpaces} from './calories.js?v=57';
 import {cats,themes,profileState,changePreference,userCategories,sortCategory,levels,repeats,local,taskFields,newTask,finishTask,removeCompleted,finishedLate,upcomingDays,isLate,laterTasks,updateTask,parseLocal,ruleFor,weekdayNames,scheduledDue} from './core.js?v=33';
 const $=s=>document.querySelector(s), root=$('#content'), editor=$('#editor'), form=$('#form');
 const deleteDialog=$('#deleteDialog');
@@ -7,6 +7,10 @@ const foldedDays=new Set();
 let delegation=null, delegationRequest=0;
 let deleting=null;
 const tg=window.Telegram?.WebApp, demo=new URLSearchParams(location.search).get('demo')==='1'&&!tg?.initData;
+const firstProfile=call({action:'list'});
+void firstProfile.catch(()=>{});
+const smallDate=new Intl.DateTimeFormat('ru-RU',{day:'numeric',month:'long',timeZone:'UTC'});
+const fullDate=new Intl.DateTimeFormat('ru-RU',{timeZone:'Europe/Moscow',weekday:'long',day:'numeric',month:'long'});
 const key='secretary-demo-v1';
 let state={items:[],now:Date.now()}, active='today', group=null, editing=null, nonce='', loading=false, laterOpen=false, formMode='task', draftId=null;
 const mk=(tag,cls,txt)=>{const x=document.createElement(tag);if(cls)x.className=cls;if(txt!==undefined)x.textContent=txt;return x;};
@@ -76,7 +80,7 @@ function dayBucket(label,day,extraClass=''){
  const box=mk('details','near-day'+(extraClass?' '+extraClass:''));box.dataset.day=day.date;
  const head=mk('summary','near-day-head'), caption=mk('span','near-day-caption');
  const title=mk('span','near-day-title',label);
- const stamp=mk('time',null,new Intl.DateTimeFormat('ru-RU',{day:'numeric',month:'long',timeZone:'UTC'}).format(new Date(day.date+'T12:00:00Z')));
+ const stamp=mk('time',null,smallDate.format(new Date(day.date+'T12:00:00Z')));
  stamp.dateTime=day.date;caption.append(title,stamp);
  const count=mk('span','near-count',String(day.items.length)), chevron=mk('span','near-chevron');
  chevron.setAttribute('aria-hidden','true');
@@ -116,7 +120,7 @@ function render(){
  $('#delegateOpen').hidden=!canViewDelegation;
  document.documentElement.dataset.theme=state.theme??'neutral';paintAvatar();
  $('#category').replaceChildren();options('#category',state.categories??cats);
- const friendly=(new Intl.DateTimeFormat('ru-RU',{timeZone:'Europe/Moscow',weekday:'long',day:'numeric',month:'long'})).format(state.now);
+ const friendly=fullDate.format(state.now);
  $('#day').textContent=friendly.toUpperCase();
  $('#heading').textContent={today:'Ближайшие',categories:'Категории',done:'Готово',late:'Просрочено',delegation:'Поручения'}[active];
  const all=state.items??[];
@@ -578,5 +582,5 @@ $('#demo').hidden=!demo;
 const startRoute=tg?.initDataUnsafe?.start_param??new URLSearchParams(location.search).get('startapp');
 if(startRoute==='plan')active='categories';
 $('#add').disabled=true;
-try{state=await call({action:'list'});$('#add').disabled=$('#settings').disabled=false;render();if(/^(?:move|draft)_/.test(startRoute??''))await openStartRoute(startRoute);else if(!state.tutorialDone)openTour();if((state.canDelegate||state.groupMember)&&!demo){openOwnerSpaces(tg?.initData,state.canDelegate&&!startRoute&&state.tutorialDone?'choose':['calories','reading'].includes(startRoute)?startRoute:null,{isOwner:state.canDelegate,scope:state.readingScope});}void loadMetrics();}
+try{state=await firstProfile;$('#add').disabled=$('#settings').disabled=false;render();if(/^(?:move|draft)_/.test(startRoute??''))await openStartRoute(startRoute);else if(!state.tutorialDone)openTour();if((state.canDelegate||state.groupMember)&&!demo){openOwnerSpaces(tg?.initData,state.canDelegate&&!startRoute&&state.tutorialDone?'choose':['calories','reading'].includes(startRoute)?startRoute:null,{isOwner:state.canDelegate,scope:state.readingScope});}void loadMetrics();}
 catch(e){message(e.message,'error');for(const b of document.querySelectorAll('#nav button'))b.disabled=true;}

@@ -2,7 +2,7 @@ import {OWNER} from './config.mjs';
 import {EndpointError,api,sendBookDocument} from './api.mjs';
 import {secureEqual,verifiedUser} from './auth.mjs';
 import {activeAccounts,hasAccess} from '../bot/lib/access.js';
-import taskEndpoint from '../bot/endpoints/tasks.js';
+import {tasksForVerifiedAccount} from '../bot/endpoints/tasks.js';
 import message from '../bot/handlers/message.js';
 import callback from '../bot/handlers/callback_query.js';
 import tick from '../bot/tasks/tick.js';
@@ -44,7 +44,7 @@ async function weekly(now){
 export default {
  async fetch(req,env,ctx){
   const path=new URL(req.url).pathname;
-  if(path==='/health')return json({service:'oleg',release:'reminder-layout-v56',voiceConfigured:Boolean(env.AI),configured:Boolean(OWNER&&env.OLEG_BOT_TOKEN&&env.OLEG_WEBHOOK_SECRET)});
+  if(path==='/health')return json({service:'oleg',release:'fast-opening-v57',voiceConfigured:Boolean(env.AI),configured:Boolean(OWNER&&env.OLEG_BOT_TOKEN&&env.OLEG_WEBHOOK_SECRET)});
   if(path==='/api/reading-import'||path==='/api/reading-pdf-import'){
    const key=req.headers.get('X-Oleg-Epub-Key');
    if(req.method!=='PUT'||!OWNER||Date.now()>deadline||!key||!/^[a-f0-9]{64}$/.test(key)||!secureEqual(await shaHex(new TextEncoder().encode(key)),digest))return error('Доступ запрещён.',403);
@@ -124,7 +124,7 @@ export default {
      const data=await metric(actor,action==='metricsStatus'?{type:'status'}:action==='metricsNotice'?{type:'notice'}:{type:'feedback',rating:input.rating,topic:input.topic});
      return data===null?error('Проверьте выбранные ответы.',400):json(data);
     }
-    const result=await taskEndpoint(input,{initData:{user}});
+    const result=await tasksForVerifiedAccount(input,actor);
     note(ctx,actor,actionMetric(action));
     return json({...result,groupMember:actor!==OWNER,readingScope:actor===OWNER?'':String(actor)});
    }

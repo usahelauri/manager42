@@ -10,6 +10,9 @@ import { appButton, bold, kb, when } from '../lib/messages.js';
 export default async function(input,ctx){
  const user=ctx?.initData?.user?.id;
  if(!(await hasAccess(user)))throw new EndpointError('Доступ по приглашению.');
+ return tasksForVerifiedAccount(input,user);
+}
+export async function tasksForVerifiedAccount(input,user){
  if(!input||typeof input!=='object'||Array.isArray(input)||typeof input.action!=='string')throw new EndpointError('Не удалось прочитать действие. Откройте приложение заново.');
  const now=Date.now(), legacy=user===OWNER;
  if(input?.action==='list'){

@@ -1,4 +1,5 @@
 import { api } from 'sdk';
+import { OWNER } from '../lib/config.js';
 import { hasAccess } from '../lib/access.js';
 import { finishTask, newTask, pendingDraft } from '../lib/core.js';
 import { bold, appKeyboard, reminderKeyboard } from '../lib/messages.js';
@@ -6,6 +7,7 @@ import { mutate, read } from '../lib/storage.js';
 export default async function(q){
  const user=q?.from?.id;
  if(!(await hasAccess(user))||q.message?.chat?.type!=='private'||q.message.chat.id!==user)return;
+ if(q.data==='test-reminder-done'&&user===OWNER&&typeof q.id==='string')return api.answerCallbackQuery({callback_query_id:q.id,text:'Это тест. Ни одна задача не изменена.'});
  const m=/^(confirm|again|done|move):(\d{1,16})(?::(\d{1,16}))?$/.exec(q.data??'');
  if(!m||(['done','move'].includes(m[1]))!==Boolean(m[3])||typeof q.id!=='string')return;
  const [,op,id,occ]=m, now=Date.now();

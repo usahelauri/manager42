@@ -4,7 +4,7 @@ import { OWNER } from '../lib/config.js';
 import { infer, InputError, userCategories } from '../lib/core.js';
 import { mutate } from '../lib/storage.js';
 import { storeDelegateNames, inviteDelegates } from '../lib/directory.js';
-import { kb, appKeyboard, bold, compose, greetingTone, taskText, actionLink } from '../lib/messages.js';
+import { kb, appKeyboard, bold, compose, greetingTone, taskText, actionLink, reminderText } from '../lib/messages.js';
 
 export default async function (msg,options={}) {
  const user=msg?.from?.id;
@@ -13,6 +13,17 @@ export default async function (msg,options={}) {
  const say=(text,reply_markup)=>send(bold(text),reply_markup);
  if(typeof msg.text!=='string')return say('Отправьте задачу текстом.');
  const text=msg.text.trim();
+ if(!options.transcript&&/^\/test_reminder(?:@OlegPitlaneTasksBot)?$/iu.test(text)){
+  if(user!==OWNER)return;
+  if(!Number.isSafeInteger(msg.message_id)||msg.message_id<1)return;
+  const claimed=await mutate(user,d=>{
+   if(d.lastTestReminder===msg.message_id)return false;
+   d.lastTestReminder=msg.message_id;return true;
+  });
+  if(!claimed)return;
+  const sample={title:'Тест: подготовить заметки к встрече',category:'work',priority:'yellow',repeat:'none',due:Date.now()+86400000};
+  return send(reminderText(sample,{work:'Работа'},'Важное тоже нужно ставить в расписание.',{lead:1440}),kb([{text:'✓ Выполнено',callback_data:'test-reminder-done'}]));
+ }
  if(!options.transcript&&/^\/(start|help|tasks)(?:\s|$)/u.test(text)){
   await mutate(user,d=>{d.enabled=true;});
   return say('Привет! Я Олег. Помогаю разложить дела по полочкам и напоминаю о сроках.\n\n'+greetingTone+'\n\nНапишите задачу, например: «Личное, позвонить маме завтра в 15:00». Перед сохранением покажу черновик.');

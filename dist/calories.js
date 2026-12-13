@@ -1,4 +1,12 @@
-import {createReading} from './reading.js?v=11';
+function readingStyle(href){
+ const prior=document.querySelector('link[rel=stylesheet][href="'+href+'"]');
+ if(prior)return Promise.resolve();
+ return new Promise((ok,fail)=>{
+  const link=document.createElement('link');link.rel='stylesheet';link.href=href;
+  link.onload=ok;link.onerror=()=>{link.remove();fail(Error('Не удалось загрузить оформление.'));};
+  document.head.append(link);
+ });
+}
 const el=(tag,text,cls)=>{const a=document.createElement(tag);if(text!=null)a.textContent=text;if(cls)a.className=cls;return a;};
 const button=(text,handler,cls='minor')=>{const b=el('button',text,cls);b.type='button';b.onclick=handler;return b;};
 const fmt=new Intl.NumberFormat('ru-RU',{maximumFractionDigits:2});
@@ -21,9 +29,22 @@ export function openOwnerSpaces(initData,route,{isOwner=true,scope=""}={}){
  const choice=el('div',null,'cal-choice');
  const tasks=button('Задачи',()=>space.d.close());
  const diaryButton=button('Отчёт калорий',()=>{space.d.close();main.d.showModal();void load();},'primary');
- const openReading=createReading(initData,scope);
- const readingButton=button('Саморазвитие',()=>{space.d.close();openReading();});
- choice.append(tasks);if(isOwner)choice.append(diaryButton);choice.append(readingButton);space.p.append(choice);
+ let reading;
+ async function openReading(){
+  if(readingButton.disabled)return;
+  readingButton.disabled=true;
+  const notice=space.p.querySelector('[data-reading-error]');
+  notice.textContent='';
+  try{
+   reading??=Promise.all([import('./reading.js?v=12'),readingStyle('./reading.css?v=53'),readingStyle('./epub-reader.css?v=1')])
+    .then(([mod])=>mod.createReading(initData,scope)).catch(e=>{reading=null;throw e;});
+   const open=await reading;space.d.close();open();
+  }catch{notice.textContent='Не удалось открыть «Саморазвитие». Попробуйте ещё раз.';if(!space.d.open)space.d.showModal();}
+  finally{readingButton.disabled=false;}
+ }
+ const readingButton=button('Саморазвитие',()=>void openReading());
+ const readingError=el('p',null,'cal-error');readingError.dataset.readingError='';readingError.setAttribute('role','alert');
+ choice.append(tasks);if(isOwner)choice.append(diaryButton);choice.append(readingButton);space.p.append(choice,readingError);
  const switcher=document.querySelector('#spaces');
  switcher.hidden=false;switcher.onclick=()=>space.d.showModal();
  if(!isOwner){if(route==='reading')openReading();return;}

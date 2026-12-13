@@ -576,3 +576,22 @@ test('a completed one-off assignment disappears only from the sending owner list
   assert.equal(sent.filter(m=>m.chat_id===owner&&/Поручение выполнено/.test(m.text)).length,1);
  }finally{Date.now=old;}
 });
+
+test('the owner can send exactly one marked test reminder without creating or changing tasks',async()=>{
+ reset();
+ const {mutate}=await import('../tgcloud/lib/storage.js');
+ const guest=271828, guestChat={id:guest,type:'private'};
+ await mutate(owner,d=>{d.invitedGuestIds=[guest];});
+ await message({chat:guestChat,from:{id:guest},message_id:73,text:'/test_reminder'});
+ assert.equal(sent.length,0);
+ const command={chat,from:{id:owner},message_id:74,text:'/test_reminder'};
+ await message(command);await message(command);
+ assert.equal(sent.length,1);
+ assert.equal(sent[0].chat_id,owner);
+ assert.match(sent[0].text,/^<b>НАПОМИНАНИЕ · 📅 Остался 1 день<\/b>/u);
+ assert.match(sent[0].text,/ТЕСТ: ПОДГОТОВИТЬ ЗАМЕТКИ К ВСТРЕЧЕ/u);
+ assert.match(sent[0].text,/\n\n<i>\(Важное тоже нужно ставить в расписание\.\)<\/i>$/u);
+ assert.equal(sent[0].reply_markup.inline_keyboard[0][0].callback_data,'test-reminder-done');
+ await click('test-reminder-done');
+ assert.equal((await app({action:'list'},ctx)).items.length,0);
+});
