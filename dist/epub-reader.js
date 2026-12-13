@@ -63,7 +63,7 @@ function sheet(id,cls,title){
 }
 export function createEpubReader(rpc){
  const cache=makeCache();
- const shelf=sheet('epub-shelf-title','cal-dialog epub-shelf','Читалка EPUB');
+ const shelf=sheet('epub-shelf-title','cal-dialog epub-shelf','Книги на устройстве');
  const panel=make('div',null,'panel cal-panel'),list=make('div',null,'epub-shelf-list');
  const note=make('p',null,'cal-muted'),failure=make('p',null,'cal-error');
  failure.setAttribute('role','alert');shelf.header.append(button('×',()=>shelf.d.close(),'close epub-x'));

@@ -10,11 +10,11 @@ export function createReading(initData){
  panel.append(head,body,notice,status);d.append(panel);document.body.append(d);
  let books=[],pending=false,filter='all',topic=null,query='',visible=60;
  let epubReader,disk,privateLibrary;
- const getEpubReader=()=>epubReader??=import('./epub-reader.js?v=1').then(m=>m.createEpubReader(call)).catch(e=>{epubReader=null;throw e;});
- const openEpub=()=>getEpubReader().then(reader=>reader.open()).catch(()=>{notice.textContent='Не удалось открыть читалку. Повторите ещё раз.';});
+ const getEpubReader=()=>epubReader??=import('./epub-reader.js?v=2').then(m=>m.createEpubReader(call)).catch(e=>{epubReader=null;throw e;});
+ const openEpub=()=>getEpubReader().then(reader=>reader.open()).catch(()=>{notice.textContent='Не удалось открыть книги на устройстве. Повторите ещё раз.';});
  const openDisk=()=>{
-  disk??=import('./disk-epub.js?v=1').then(m=>m.createDiskEpub(initData,async(blob,name)=>(await getEpubReader()).importBlob(blob,name,{readNow:true}))).catch(e=>{disk=null;throw e;});
-  void disk.then(open=>open()).catch(()=>{notice.textContent='Не удалось открыть книги с Диска. Повторите ещё раз.';});
+  disk??=import('./disk-epub.js?v=2').then(m=>m.createDiskEpub(initData,async(blob,name)=>(await getEpubReader()).importBlob(blob,name,{readNow:true}))).catch(e=>{disk=null;throw e;});
+  void disk.then(open=>open()).catch(()=>{notice.textContent='Не удалось открыть книги на Яндекс Диске. Повторите ещё раз.';});
  };
 
 
@@ -116,7 +116,7 @@ export function createReading(initData){
   search.type='search';search.placeholder='Поиск по названию';search.setAttribute('aria-label','Поиск по названию');search.value=query;
   search.addEventListener('input',()=>{query=search.value;visible=60;paint();});
   const add=button('＋ Добавить книги',addForm,'primary');add.dataset.readingAdd='';
-  const readActions=el('div',null,'cal-actions');readActions.append(button('Библиотека Олега',openPrivateLibrary,'primary'),button('Читалка EPUB',openEpub),button('Книги с Диска',openDisk));
+  const readActions=el('div',null,'cal-actions');readActions.append(button('Библиотека Олега',openPrivateLibrary,'primary'),button('Открыть файл',openEpub),button('Книги на Яндекс Диске',openDisk));
   body.replaceChildren(readActions,el('p','Прочитано: '+complete+' из '+books.length,'cal-muted'),tabs,search,view,add);
   search.hidden=!books.length;paint();
   function paint(){

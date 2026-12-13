@@ -2,7 +2,7 @@ const el=(tag,text,cls)=>{const a=document.createElement(tag);if(text!=null)a.te
 const button=(text,action,cls='minor')=>{const b=el('button',text,cls);b.type='button';b.onclick=action;return b;};
 export function createDiskEpub(initData,openBlob){
  const dialog=el('dialog',null,'cal-dialog disk-reader'),panel=el('div',null,'panel cal-panel');
- const head=el('header'),h=el('h2','Книги с Яндекс Диска'),content=el('div',null,'cal-content');
+ const head=el('header'),h=el('h2','Книги на Яндекс Диске'),content=el('div',null,'cal-content');
  const status=el('p',null,'cal-error');status.setAttribute('role','status');
  const close=button('×',()=>dialog.close(),'close');close.setAttribute('aria-label','Закрыть');
  h.id='disk-reading-title';dialog.setAttribute('aria-labelledby',h.id);head.append(h,close);
