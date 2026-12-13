@@ -2,12 +2,18 @@ import {bookKey,bookTopics,topicFor} from './reading-topics.js?v=1';
 import {openPrivatePdf} from './private-pdf-reader.js?v=1';
 const make=(tag,text,cls)=>{const a=document.createElement(tag);if(text!=null)a.textContent=text;if(cls)a.className=cls;return a;};
 const button=(text,action,cls='minor')=>{const b=make('button',text,cls);b.type='button';b.onclick=action;return b;};
-export function createPrivateLibrary(initData,openBlob){
+export function createPrivateLibrary(initData,openBlob,{openEpub,openDisk}={}){
  const dialog=make('dialog',null,'cal-dialog disk-reader'),panel=make('div',null,'panel cal-panel');
  const header=make('header'),h=make('h2','Библиотека Олега'),close=button('×',()=>dialog.close(),'close');
  h.id='private-library-title';dialog.setAttribute('aria-labelledby',h.id);close.setAttribute('aria-label','Закрыть');header.append(h,close);
  const body=make('div',null,'cal-content'),status=make('p',null,'cal-error');status.setAttribute('role','status');
- panel.append(header,body,status);dialog.append(panel);document.body.append(dialog);
+ const sources=make('details',null,'reading-sources');
+ const sourceActions=make('div',null,'cal-actions');
+ const showSource=async (action,failure)=>{status.textContent='';try{await action();}catch{status.textContent=failure;}};
+ if(openEpub)sourceActions.append(button('Открыть файл с устройства',()=>showSource(openEpub,'Не удалось открыть файлы на устройстве.')));
+ if(openDisk)sourceActions.append(button('Книги на Яндекс Диске',()=>showSource(openDisk,'Не удалось открыть Яндекс Диск.')));
+ sources.append(make('summary','Другие источники'),sourceActions);
+ panel.append(header,sources,body,status);dialog.append(panel);document.body.append(dialog);
  let entries=[],busy=false;
  async function call(input,binary=false,signal){
   const progress=input.action==='setReaderProgress'||input.action==='getReaderProgress';
@@ -58,7 +64,7 @@ export function createPrivateLibrary(initData,openBlob){
   }
  }
  return async ()=>{
-  if(dialog.open)return;dialog.showModal();status.textContent='Открываю библиотеку…';
+  if(dialog.open)return;sources.open=false;dialog.showModal();status.textContent='Открываю библиотеку…';
   try{entries=(await call({action:'list'})).books.sort((a,b)=>a.title.localeCompare(b.title,'ru'));render();status.textContent='';}
   catch(e){status.textContent=e.message;}
  };
