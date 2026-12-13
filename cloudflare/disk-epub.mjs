@@ -28,7 +28,7 @@ async function getJSON(fetcher,kind,href,path,opts={}){
  q.searchParams.set('public_key',href);
  if(path!=='/')q.searchParams.set('path',path);
  for(const [k,v] of Object.entries(opts))q.searchParams.set(k,String(v));
- let r;try{r=await fetcher(q,{redirect:'error',signal:AbortSignal.timeout(14000)});}catch{bad('Яндекс Диск не ответил. Попробуйте ещё раз.');}
+ let r;try{r=await fetcher(q,{redirect:'manual',signal:AbortSignal.timeout(14000)});}catch{bad('Яндекс Диск не ответил. Попробуйте ещё раз.');}
  if(!r.ok)bad(r.status===429?'Яндекс Диск временно ограничил запросы. Попробуйте позже.':'Яндекс Диск не дал доступ к файлу или папке.');
  try{return await r.json();}catch{bad('Не удалось прочитать ответ Яндекс Диска.');}
 }
