@@ -1,19 +1,18 @@
 import {inspectEpub} from './epub-container.js?v=1';
 const make=(tag,txt,cls)=>{const e=document.createElement(tag);if(txt!=null)e.textContent=txt;if(cls)e.className=cls;return e;};
 const button=(txt,fn,cls='minor')=>{const b=make('button',txt,cls);b.type='button';b.onclick=fn;return b;};
-const lastKey='oleg-epub-style-1';
 function loadLocal(key){try{return JSON.parse(localStorage.getItem(key));}catch{return null;}}
 function putLocal(key,value){try{localStorage.setItem(key,JSON.stringify(value));}catch{/* optional local draft */}}
 function savedPosition(obj){
  const integer=(n,max)=>Number.isInteger(n)&&n>=0&&n<=max;
  return obj&&integer(obj.chapter,1499)&&integer(obj.anchor,40000)&&integer(obj.ratio,10000)&&Number.isSafeInteger(obj.at)&&obj.at>0?obj:null;
 }
-function makeCache(){
+function makeCache(scope){
  const temporary=new Map();let opening;
  function db(){
   return opening??=new Promise(resolve=>{
    let query;
-   try{query=indexedDB.open('oleg-private-epub-cache-v1',1);}catch{resolve(null);return;}
+   try{query=indexedDB.open('oleg-private-epub-cache-v1'+scope,1);}catch{resolve(null);return;}
    query.onupgradeneeded=()=>{
     for(const name of ['epub-meta','epub-blob'])query.result.createObjectStore(name);
    };
@@ -61,8 +60,10 @@ function sheet(id,cls,title){
  const d=make('dialog',null,cls),h=make('h2',title);h.id=id;d.setAttribute('aria-labelledby',id);
  const header=make('header');header.append(h);return {d,h,header};
 }
-export function createEpubReader(rpc){
- const cache=makeCache();
+export function createEpubReader(rpc,account=''){
+ const scope=/^\d{1,16}$/.test(account)?':'+account:'';
+ const lastKey='oleg-epub-style-1'+scope;
+ const cache=makeCache(scope);
  const shelf=sheet('epub-shelf-title','cal-dialog epub-shelf','Книги на устройстве');
  const panel=make('div',null,'panel cal-panel'),list=make('div',null,'epub-shelf-list');
  const note=make('p',null,'cal-muted'),failure=make('p',null,'cal-error');
@@ -87,7 +88,7 @@ export function createEpubReader(rpc){
  book.d.append(book.header,toolbar,scroller,footer);scroller.append(article);
  notice.setAttribute('role','status');document.body.append(shelf.d,book.d);
  let busy=false,session=null,anchors=[],renderTicket=0,readingBits=false,saveTimer,sendTimer,pending=null;
- const posKey=id=>'oleg-epub-pos-1:'+id;
+ const posKey=id=>'oleg-epub-pos-1'+scope+':'+id;
  function styling(){
   book.d.dataset.tone=preferences.tone;book.d.style.setProperty('--epub-size',preferences.size+'px');
   fontDown.disabled=preferences.size<=16;fontUp.disabled=preferences.size>=32;

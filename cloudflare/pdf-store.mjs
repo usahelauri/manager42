@@ -1,4 +1,5 @@
 import {isBookId,shaHex} from './epub-store.mjs';
+import {maxBookDocument} from './book-document.mjs';
 export const PDF_CHUNK=1024*1024;
 const MAX=288*PDF_CHUNK,LIMIT=2880*PDF_CHUNK;
 const key=(id,i)=>'pdf:'+id+':'+i;
@@ -28,7 +29,19 @@ export async function handlePdfStore(req,s){
   const c=await s.get(catalogKey)??blank();
   if(id===null)return json({books:Object.values(c.items)});
   if(!isBookId(id)||!Object.hasOwn(c.items,id))return fail(404,'Книга не найдена.');
-  const book=c.items[id],start=Number(u.searchParams.get('start')),end=Number(u.searchParams.get('end'));
+  const book=c.items[id];
+  if(u.searchParams.get('document')==='1'){
+   if(book.size>maxBookDocument)return fail(413,'Файл превышает лимит Telegram.');
+   let index=0;
+   const stream=new ReadableStream({async pull(controller){
+    if(index>=book.parts){controller.close();return;}
+    const bytes=await s.get(key(id,index++));
+    if(!bytes){controller.error(Error('Часть PDF недоступна.'));return;}
+    controller.enqueue(new Uint8Array(bytes));
+   }});
+   return new Response(stream,{headers:{...headers,'Content-Type':'application/pdf','Content-Length':String(book.size)}});
+  }
+  const start=Number(u.searchParams.get('start')),end=Number(u.searchParams.get('end'));
   if(!u.searchParams.has('start')||!u.searchParams.has('end')||!Number.isSafeInteger(start)||!Number.isSafeInteger(end)||start<0||end<=start||end>book.size||end-start>4*PDF_CHUNK)return fail(416,'Неверный диапазон.');
   const data=new Uint8Array(end-start);
   for(let i=Math.floor(start/PDF_CHUNK);i<=Math.floor((end-1)/PDF_CHUNK);i++){

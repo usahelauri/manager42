@@ -3,14 +3,15 @@ const asset=name=>new URL(name,vendor).href;
 const node=(tag,text)=>{const a=document.createElement(tag);if(text!=null)a.textContent=text;return a;};
 const btn=(text,action)=>{const a=node('button',text);a.className='minor';a.type='button';a.onclick=action;return a;};
 const M=1024*1024;
-export async function openPrivatePdf(entry,getRange,sync){
+export async function openPrivatePdf(entry,getRange,sync,account=''){
  const dialog=node('dialog'),panel=node('div'),heading=node('header'),h=node('h2',entry.title),content=node('div'),controls=node('div'),wrap=node('div'),status=node('p','Открываю PDF…'),position=node('input');
  dialog.className='cal-dialog disk-reader';panel.className='panel cal-panel';content.className='cal-content';wrap.className='private-pdf-page';controls.className='private-pdf-controls';status.className='cal-muted';status.setAttribute('role','status');
  dialog.setAttribute('aria-label',entry.title);
  const close=btn('×',()=>dialog.close());close.className='close';close.setAttribute('aria-label','Закрыть PDF');
  const abort=new AbortController();
  let loading,doc,rendering,page=1,total=0,zoom=1,request=0,save=Promise.resolve(),closed=false;
- const localKey='oleg:pdf-page:'+entry.id;
+ const scope=/^\d{1,16}$/.test(account)?':'+account:'';
+ const localKey='oleg:pdf-page'+scope+':'+entry.id;
  const stay=document.activeElement;
  function fail(message){if(!closed)status.textContent=message;}
  async function show(next,remember=true){

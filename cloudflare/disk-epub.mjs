@@ -53,20 +53,20 @@ async function download(fetcher,link,signal){
  }
  bad('Яндекс Диск не дал скачать эту книгу.');
 }
-export function makeDiskEpub({owner,read,mutate,fetcher=globalThis.fetch}){
+export function makeDiskEpub({owner,read,mutate,canAccess=async actor=>actor===owner,fetcher=globalThis.fetch}){
  return async function diskEpub(actor,input){
-  if(!owner||actor!==owner)bad('Раздел доступен только владельцу.');
-  if(input?.action==='diskStatus')return {connected:Boolean((await read(owner)).readingSource)};
+  if(!owner||!Number.isSafeInteger(actor)||!await canAccess(actor))bad('Раздел доступен только владельцу или приглашённым участникам.');
+  if(input?.action==='diskStatus')return {connected:Boolean((await read(actor)).readingSource)};
   if(input?.action==='diskConnect'){
    const href=shareKey(input.url);
    const root=cleanPath(input.path??'/');
    const dir=await getJSON(fetcher,'meta',href,root,{limit:1,fields:'type'});
    if(dir.type!=='dir')bad('По ссылке должна открываться папка.');
-   await mutate(owner,state=>{state.readingSource={href,root};return true;});
+   await mutate(actor,state=>{state.readingSource={href,root};return true;});
    return {connected:true};
   }
   if(!['diskList','diskOpen'].includes(input?.action))bad('Неизвестное действие.');
-  const source=(await read(owner)).readingSource;
+  const source=(await read(actor)).readingSource;
   if(!source)bad('Сначала подключите папку Яндекс Диска.');
   const href=shareKey(source.href),root=cleanPath(source.root);
   const path=cleanPath(input.path??root);

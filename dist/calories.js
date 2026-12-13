@@ -1,4 +1,4 @@
-import {createReading} from './reading.js?v=8';
+import {createReading} from './reading.js?v=9';
 const el=(tag,text,cls)=>{const a=document.createElement(tag);if(text!=null)a.textContent=text;if(cls)a.className=cls;return a;};
 const button=(text,handler,cls='minor')=>{const b=el('button',text,cls);b.type='button';b.onclick=handler;return b;};
 const fmt=new Intl.NumberFormat('ru-RU',{maximumFractionDigits:2});
@@ -15,17 +15,18 @@ function field(name,input){const label=el('label',name);label.append(input);retu
 function numeric(placeholder){
  const input=el('input');input.type='text';input.inputMode='decimal';input.maxLength=9;input.required=true;input.placeholder=placeholder;return input;
 }
-export function openOwnerSpaces(initData,route){
+export function openOwnerSpaces(initData,route,{isOwner=true,scope=""}={}){
  if(!initData)return;
  const space=dialog('Куда зайдём?');
  const choice=el('div',null,'cal-choice');
  const tasks=button('Задачи',()=>space.d.close());
  const diaryButton=button('Отчёт калорий',()=>{space.d.close();main.d.showModal();void load();},'primary');
- const openReading=createReading(initData);
+ const openReading=createReading(initData,scope);
  const readingButton=button('Саморазвитие',()=>{space.d.close();openReading();});
- choice.append(tasks,diaryButton,readingButton);space.p.append(choice);
+ choice.append(tasks);if(isOwner)choice.append(diaryButton);choice.append(readingButton);space.p.append(choice);
  const switcher=document.querySelector('#spaces');
  switcher.hidden=false;switcher.onclick=()=>space.d.showModal();
+ if(!isOwner){if(route==='reading')openReading();return;}
 
  const main=dialog('Отчёт калорий'), body=el('div',null,'cal-content'), error=el('p',null,'cal-error');
  error.setAttribute('role','alert');

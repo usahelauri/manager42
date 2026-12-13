@@ -1,7 +1,7 @@
 import {bookTopics,bookKey,topicFor} from './reading-topics.js?v=1';
 const el=(tag,text,cls)=>{const a=document.createElement(tag);if(text!=null)a.textContent=text;if(cls)a.className=cls;return a;};
 const button=(text,action,cls='minor')=>{const b=el('button',text,cls);b.type='button';b.onclick=action;return b;};
-export function createReading(initData){
+export function createReading(initData,scope=""){
  const d=el('dialog',null,'cal-dialog reading-dialog'),panel=el('div',null,'panel cal-panel');
  const head=el('header'),h=el('h2','Саморазвитие'),close=button('×',()=>d.close(),'close');
  h.id='reading-title';d.setAttribute('aria-labelledby',h.id);close.setAttribute('aria-label','Закрыть');head.append(h,close);
@@ -10,7 +10,7 @@ export function createReading(initData){
  panel.append(head,body,notice,status);d.append(panel);document.body.append(d);
  let books=[],pending=false,filter='all',topic=null,query='',visible=60;
  let epubReader,disk,privateLibrary;
- const getEpubReader=()=>epubReader??=import('./epub-reader.js?v=2').then(m=>m.createEpubReader(call)).catch(e=>{epubReader=null;throw e;});
+ const getEpubReader=()=>epubReader??=import('./epub-reader.js?v=3').then(m=>m.createEpubReader(call,scope)).catch(e=>{epubReader=null;throw e;});
  const openEpub=()=>getEpubReader().then(reader=>reader.open());
  const openDisk=()=>{
   disk??=import('./disk-epub.js?v=2').then(m=>m.createDiskEpub(initData,async(blob,name)=>(await getEpubReader()).importBlob(blob,name,{readNow:true}))).catch(e=>{disk=null;throw e;});
@@ -19,7 +19,7 @@ export function createReading(initData){
 
 
  const openPrivateLibrary=()=>{
-  privateLibrary??=import('./private-epub-library.js?v=3').then(m=>m.createPrivateLibrary(initData,async(blob,name)=>(await getEpubReader()).importBlob(blob,name,{readNow:true}),{openEpub,openDisk})).catch(e=>{privateLibrary=null;throw e;});
+  privateLibrary??=import('./private-epub-library.js?v=4').then(m=>m.createPrivateLibrary(initData,async(blob,name)=>(await getEpubReader()).importBlob(blob,name,{readNow:true}),{openEpub,openDisk,scope})).catch(e=>{privateLibrary=null;throw e;});
   void privateLibrary.then(open=>open()).catch(()=>{notice.textContent='Не удалось открыть библиотеку.';});
  };
  async function call(input){
@@ -117,7 +117,13 @@ export function createReading(initData){
   search.addEventListener('input',()=>{query=search.value;visible=60;paint();});
   const add=button('＋ Добавить книги',addForm,'primary');add.dataset.readingAdd='';
   const readActions=el('div',null,'cal-actions');readActions.append(button('Библиотека Олега',openPrivateLibrary,'primary'));
-  body.replaceChildren(readActions,el('p','Прочитано: '+complete+' из '+books.length,'cal-muted'),tabs,search,view,add);
+  const help=el('details',null,'reading-help');
+  const steps=el('ol');
+  steps.append(el('li','В библиотеке нажмите на название, чтобы читать. Олег запомнит, где вы остановились.'),
+   el('li','«Отправить в Telegram» пришлёт файл в личный чат с Олегом. Оттуда его можно открыть в другой читалке. Telegram принимает файлы до 50 МБ.'),
+   el('li','Чтобы вести свой список, добавьте названия ниже. Отмечайте прочитанное галочкой: эти отметки видите только вы.'));
+  help.append(el('summary','Как пользоваться'),steps);
+  body.replaceChildren(readActions,help,el('p','Прочитано: '+complete+' из '+books.length,'cal-muted'),tabs,search,view,add);
   search.hidden=!books.length;paint();
   function paint(){
    const base=books.filter(book=>filter==='all'||(filter==='read')===book.read);

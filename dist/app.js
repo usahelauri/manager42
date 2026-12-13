@@ -1,5 +1,5 @@
 import {goalCard} from './goals.js?v=33';
-import {openOwnerSpaces} from './calories.js?v=51';
+import {openOwnerSpaces} from './calories.js?v=52';
 import {cats,themes,profileState,changePreference,userCategories,sortCategory,levels,repeats,local,taskFields,newTask,finishTask,removeCompleted,finishedLate,upcomingDays,isLate,laterTasks,updateTask,parseLocal,ruleFor,weekdayNames,scheduledDue} from './core.js?v=33';
 const $=s=>document.querySelector(s), root=$('#content'), editor=$('#editor'), form=$('#form');
 const deleteDialog=$('#deleteDialog');
@@ -126,7 +126,7 @@ function render(){
  const missing=run.filter(d=>!d.due);
  const overdue=all.filter(d=>isLate(d,state.now)||finishedLate(d)).sort((a,b)=>a.due-b.due);
  const done=all.filter(d=>d.done&&!finishedLate(d)).sort((a,b)=>b.completed-a.completed);
- $('#subtitle').textContent={today:'Сегодня, завтра и послезавтра.',categories:'Откройте нужное направление.',done:'Задачи без просрочки. Останутся здесь, пока вы их не удалите.',late:'Все категории вместе, в том числе задачи, закрытые с опозданием.',delegation:state.canDelegate?'Назначайте поручения и смотрите, как они выполняются.':'Поручения, назначенные вам.'}[active];
+ $('#subtitle').textContent={today:'Сегодня, завтра и послезавтра.',categories:'Откройте нужное направление.',done:'Задачи без просрочки. Останутся здесь, пока вы их не удалите.',late:'Все категории вместе, в том числе задачи, закрытые с опозданием.',delegation:state.canDelegate?'Здесь только открытые поручения.':'Поручения, назначенные вам.'}[active];
  for(const b of document.querySelectorAll('#nav button'))b.setAttribute('aria-pressed',String(b.dataset.view===active));
  root.replaceChildren();
  if(delegating){renderDelegation();return;}
@@ -345,7 +345,7 @@ async function refreshDelegation(){
  delegation=null;render();
  try{
   const {people,items}=await call({action:'delegateList'});
-  if(request===delegationRequest)delegation={people,items};
+  if(request===delegationRequest)delegation={people,items:items.filter(item=>!item.done)};
  }catch(e){if(request===delegationRequest)delegation={error:e.message};}
  if(request===delegationRequest&&active==='delegation')render();
 }
@@ -578,5 +578,5 @@ $('#demo').hidden=!demo;
 const startRoute=tg?.initDataUnsafe?.start_param??new URLSearchParams(location.search).get('startapp');
 if(startRoute==='plan')active='categories';
 $('#add').disabled=true;
-try{state=await call({action:'list'});$('#add').disabled=$('#settings').disabled=false;render();if(/^(?:move|draft)_/.test(startRoute??''))await openStartRoute(startRoute);else if(!state.tutorialDone)openTour();if(state.canDelegate&&!demo){openOwnerSpaces(tg?.initData,(!startRoute&&state.tutorialDone)?'choose':['calories','reading'].includes(startRoute)?startRoute:null);}void loadMetrics();}
+try{state=await call({action:'list'});$('#add').disabled=$('#settings').disabled=false;render();if(/^(?:move|draft)_/.test(startRoute??''))await openStartRoute(startRoute);else if(!state.tutorialDone)openTour();if((state.canDelegate||state.groupMember)&&!demo){openOwnerSpaces(tg?.initData,state.canDelegate&&!startRoute&&state.tutorialDone?'choose':['calories','reading'].includes(startRoute)?startRoute:null,{isOwner:state.canDelegate,scope:state.readingScope});}void loadMetrics();}
 catch(e){message(e.message,'error');for(const b of document.querySelectorAll('#nav button'))b.disabled=true;}

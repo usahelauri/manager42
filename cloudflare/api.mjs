@@ -1,4 +1,5 @@
 import {env} from 'cloudflare:workers';
+import {maxBookDocument,documentParts,framedDocument} from './book-document.mjs';
 export class EndpointError extends Error{}
 const methods=new Set(['sendMessage','answerCallbackQuery','editMessageReplyMarkup','getFile']);
 async function telegram(method,input){
@@ -46,4 +47,25 @@ export async function downloadVoice(id,limit){
  try{bytes=await res.arrayBuffer();}catch{throw downloadError('чтение файла');}
  if(!bytes.byteLength||bytes.byteLength>limit)throw downloadError('размер файла');
  return new Uint8Array(bytes);
+}
+
+export async function sendBookDocument(chatId,title,format,size,source){
+ const token=env.OLEG_BOT_TOKEN;
+ if(typeof token!=='string'||!/^\d{6,}:[A-Za-z0-9_-]{20,}$/.test(token)||!Number.isSafeInteger(size)||size<=0||size>maxBookDocument){
+  await source.cancel().catch(()=>{});throw Error('Invalid Telegram document upload.');
+ }
+ const parts=documentParts(chatId,title,format);
+ const body=framedDocument(parts,source,size),fixed=new FixedLengthStream(parts.intro.byteLength+size+parts.outro.byteLength);
+ const controller=new AbortController();
+ const alarm=setTimeout(()=>controller.abort(),70000);
+ const writing=body.pipeTo(fixed.writable,{signal:controller.signal});
+ void writing.catch(()=>{});
+ try{
+  const res=await fetch('https://api.telegram.org/bot'+token+'/sendDocument',{method:'POST',headers:{'Content-Type':'multipart/form-data; boundary='+parts.boundary},body:fixed.readable,redirect:'error',signal:controller.signal});
+  const payload=await res.json();
+  if(!res.ok||!payload.ok)throw Object.assign(new Error('Telegram API error.'),{error_code:payload.error_code??res.status});
+  await writing;
+  if(!payload.result?.document||payload.result?.chat?.id!==chatId)throw Error('Telegram document receipt unavailable.');
+  return payload.result.message_id;
+ }finally{clearTimeout(alarm);controller.abort();}
 }

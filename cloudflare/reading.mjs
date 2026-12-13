@@ -18,13 +18,13 @@ function inputTitles(input){
  return titles;
 }
 const snapshot=state=>({books:reading(state).books.map(({id,title,read,topic})=>({id,title,read,...(topic?{topic}:{})}))});
-export function makeReading({owner,read,mutate}){
+export function makeReading({owner,read,mutate,canAccess=async actor=>actor===owner}){
  return async function endpoint(actor,input){
-  if(!owner||actor!==owner)bad('Раздел доступен только владельцу.');
-  if(input?.action==='list')return snapshot(await read(owner));
+  if(!owner||!Number.isSafeInteger(actor)||!await canAccess(actor))bad('Раздел доступен только владельцу или приглашённым участникам.');
+  if(input?.action==='list')return snapshot(await read(actor));
   if(input?.action==='import'){
    const titles=inputTitles(input);
-   return mutate(owner,state=>{
+   return mutate(actor,state=>{
     const library=state.readingList??=empty();
     const seen=new Map(library.books.map(book=>[keyOf(book.title),book]));
     let added=0,categorized=0;
@@ -44,7 +44,7 @@ export function makeReading({owner,read,mutate}){
   if(input?.action==='setTopic'){
    if(typeof input.id!=='string'||!/^[1-9]\d{0,8}$/u.test(input.id)||!Object.hasOwn(bookTopics,input.topic))
     bad('Выберите тему из списка.');
-   return mutate(owner,state=>{
+   return mutate(actor,state=>{
     const book=reading(state).books.find(b=>b.id===input.id);
     if(!book)bad('Книга не найдена.');
     book.topic=input.topic;
@@ -53,7 +53,7 @@ export function makeReading({owner,read,mutate}){
   }
   if(input?.action==='setRead'){
    if(typeof input.id!=='string'||!/^[1-9]\d{0,8}$/u.test(input.id)||typeof input.read!=='boolean')bad('Не удалось изменить отметку. Обновите список.');
-   return mutate(owner,state=>{
+   return mutate(actor,state=>{
     const book=reading(state).books.find(b=>b.id===input.id);
     if(!book)bad('Книга не найдена.');
     book.read=input.read;

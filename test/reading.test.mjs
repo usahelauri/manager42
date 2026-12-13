@@ -71,3 +71,17 @@ test('book shelves support classified imports and changing a topic without losin
  data=await api(101,{action:'setTopic',id:first,topic:'work'});
  assert.deepEqual(data.books[0],{id:first,title:'Книга без темы',read:true,topic:'work'});
 });
+test('invited readers cannot see or change another account’s reading list',async()=>{
+ const state=new Map();
+ const api=makeReading({owner:101,canAccess:async id=>[101,102,103].includes(id),read:async id=>state.get(id)??{},mutate:async(id,fn)=>{
+  const data=structuredClone(state.get(id)??{});const out=fn(data);state.set(id,data);return out;
+ }});
+ await api(101,{action:'import',text:'Личная книга владельца'});
+ assert.deepEqual(await api(102,{action:'list'}),{books:[]});
+ await api(102,{action:'import',text:'Книга приглашённого'});
+ await api(102,{action:'setRead',id:'1',read:true});
+ assert.deepEqual((await api(101,{action:'list'})).books.map(b=>[b.title,b.read]),[['Личная книга владельца',false]]);
+ assert.deepEqual((await api(102,{action:'list'})).books.map(b=>[b.title,b.read]),[['Книга приглашённого',true]]);
+ assert.deepEqual(await api(103,{action:'list'}),{books:[]});
+ await assert.rejects(api(104,{action:'list'}),/приглашённым/);
+});

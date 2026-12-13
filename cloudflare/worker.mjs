@@ -1,5 +1,5 @@
 import {OWNER} from './config.mjs';
-import {EndpointError,api} from './api.mjs';
+import {EndpointError,api,sendBookDocument} from './api.mjs';
 import {secureEqual,verifiedUser} from './auth.mjs';
 import {activeAccounts,hasAccess} from '../bot/lib/access.js';
 import taskEndpoint from '../bot/endpoints/tasks.js';
@@ -15,10 +15,12 @@ import {DiskError,makeDiskEpub} from './disk-epub.mjs';
 import {shaHex,isBookId} from './epub-store.mjs';
 import {digest,deadline} from './epub-import-permit.mjs';
 import {ReadingError,makeReading} from './reading.mjs';
+import {BookDocumentError,requestBookDocument} from './book-document.mjs';
 import {delegationDirectory} from '../bot/lib/directory.js';
 export {OlegState} from './storage.mjs';
-const reading=makeReading({owner:OWNER,read,mutate});
-const diskEpub=makeDiskEpub({owner:OWNER,read,mutate});
+const sharedReadingLibrary=true;
+const reading=makeReading({owner:OWNER,read,mutate,canAccess:hasAccess});
+const diskEpub=makeDiskEpub({owner:OWNER,read,mutate,canAccess:hasAccess});
 const calories=makeCalories({owner:OWNER,read,mutate,send:x=>api.sendMessage(x),async canReceive(id,first){
  if(!await hasAccess(id))return false;
  if(!first)return true;
@@ -42,7 +44,7 @@ async function weekly(now){
 export default {
  async fetch(req,env,ctx){
   const path=new URL(req.url).pathname;
-  if(path==='/health')return json({service:'oleg',release:'reading-library-sources-v51',voiceConfigured:Boolean(env.AI),configured:Boolean(OWNER&&env.OLEG_BOT_TOKEN&&env.OLEG_WEBHOOK_SECRET)});
+  if(path==='/health')return json({service:'oleg',release:'reading-and-assignments-v52',voiceConfigured:Boolean(env.AI),configured:Boolean(OWNER&&env.OLEG_BOT_TOKEN&&env.OLEG_WEBHOOK_SECRET)});
   if(path==='/api/reading-import'||path==='/api/reading-pdf-import'){
    const key=req.headers.get('X-Oleg-Epub-Key');
    if(req.method!=='PUT'||!OWNER||Date.now()>deadline||!key||!/^[a-f0-9]{64}$/.test(key)||!secureEqual(await shaHex(new TextEncoder().encode(key)),digest))return error('Доступ запрещён.',403);
@@ -67,30 +69,34 @@ export default {
   try{
    if(path==='/api/reading-library'){
     const actor=(await verifiedUser(body?.initData,env.OLEG_BOT_TOKEN))?.id;
-    if(actor!==OWNER)return error('Раздел доступен только владельцу.',403);
+    if(!await hasAccess(actor))return error('Доступ по приглашению.',403);
+    const account=sharedReadingLibrary?OWNER:actor;
     if(body?.input?.action==='list'){
-     const [epub,pdf]=await Promise.all([epubLibrary(actor),pdfLibrary(actor)]);
+     const [epub,pdf]=await Promise.all([epubLibrary(account),pdfLibrary(account)]);
      if(!epub.ok)return epub;
      if(!pdf.ok)return pdf;
-     return json({books:[...(await epub.json()).books,...(await pdf.json()).books]});
+     return json({books:[...(await epub.json()).books,...(await pdf.json()).books],shared:sharedReadingLibrary});
     }
     if(body?.input?.action==='pdfRange'&&isBookId(body.input.id)&&Number.isSafeInteger(body.input.start)&&Number.isSafeInteger(body.input.end)){
      const {id,start,end}=body.input;
-     return pdfLibrary(actor,{id,start,end});
+     return pdfLibrary(account,{id,start,end});
     }
 
-    if(body?.input?.action==='open'&&isBookId(body.input.id))return epubLibrary(actor,{id:body.input.id});
+    if(body?.input?.action==='open'&&isBookId(body.input.id))return epubLibrary(account,{id:body.input.id});
+    if(body?.input?.action==='sendFile')return json(await requestBookDocument({actor,account,input:body.input,
+     list:(owner,format)=>format==='pdf'?pdfLibrary(owner):epubLibrary(owner),
+     open:(owner,format,id)=>format==='pdf'?pdfLibrary(owner,{id,document:1}):epubLibrary(owner,{id}),send:sendBookDocument}));
     return error('Неизвестное действие.',400);
    }
    if(path==='/api/reading-disk'){
     const actor=(await verifiedUser(body?.initData,env.OLEG_BOT_TOKEN))?.id;
-    if(actor!==OWNER)return error('Раздел доступен только владельцу.',403);
+    if(!await hasAccess(actor))return error('Доступ по приглашению.',403);
     const result=await diskEpub(actor,body?.input);
     return result instanceof Response?result:json(result);
    }
    if(path==='/api/reading'){
     const actor=(await verifiedUser(body?.initData,env.OLEG_BOT_TOKEN))?.id;
-    if(actor!==OWNER)return error('Раздел доступен только владельцу.',403);
+    if(!await hasAccess(actor))return error('Доступ по приглашению.',403);
     if(body?.input?.action==='getReaderProgress'||body?.input?.action==='setReaderProgress')return json(await readerProgress(actor,body.input));
     return json(await reading(actor,body?.input));
    }
@@ -111,7 +117,7 @@ export default {
     }
     const result=await taskEndpoint(input,{initData:{user}});
     note(ctx,actor,actionMetric(action));
-    return json({...result,groupMember:actor!==OWNER});
+    return json({...result,groupMember:actor!==OWNER,readingScope:actor===OWNER?'':String(actor)});
    }
    const incoming=body?.message??body?.callback_query;
    const chat=incoming?.chat??incoming?.message?.chat;
@@ -144,6 +150,7 @@ export default {
    note(ctx,actor,'bot');
    return json({ok:true});
   }catch(e){
+   if(path==='/api/reading-library'&&e instanceof BookDocumentError)return error(e.message,e.status);
    if(path==='/api/reading-disk'&&e instanceof DiskError)return error(e.message,400);
    if((path==='/api/calories'&&e instanceof CaloriesError)||(path==='/api/reading'&&(e instanceof ReadingError||e instanceof ReaderProgressError)))return error(e.message,400);
    if(path==='/api/tasks'&&e instanceof EndpointError){note(ctx,actor,'invalid');return error(e.message,400);}
