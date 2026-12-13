@@ -1,4 +1,4 @@
-const CHUNK=4*1024*1024, MAX=25*1024*1024, LIMIT=768*1024*1024;
+const CHUNK=4*1024*1024, MAX=25*1024*1024, LIMIT=1024*1024*1024;
 const encoded='application/epub+zip';
 const fail=(status,error)=>Response.json({error},{status,headers:{'Cache-Control':'no-store'}});
 export const isBookId=s=>typeof s==='string'&&/^[a-f0-9]{64}$/.test(s);
