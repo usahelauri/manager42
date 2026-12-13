@@ -451,6 +451,14 @@ export function reminder(t,now) {
    if(local((d+hour*60)*min).slice(11)==='09:00'&&hour>0)return null;
    return quiet((d+hour*60)*min)?null:{id:key+'late:'+hour,late:true,lateHour:hour};
  }
- for(const [lead,label] of offsets)if(n>=d-lead&&n-(d-lead)<=2&&d-lead>=Math.floor(t.created/min)&&!quiet((d-lead)*min))return{id:key+'r:'+lead,label,lead};
+ const dueDay=t.repeat==='daily'?local(t.due).slice(0,10):null;
+ if(dueDay&&local(now).slice(0,10)!==dueDay)return null;
+ for(const [lead,label] of offsets){
+  const at=d-lead;
+  if(n<at||n-at>2||at<Math.floor(t.created/min)||quiet(at*min))continue;
+  // Do not catch up yesterday's reminder after midnight, either.
+  if(dueDay&&local(at*min).slice(0,10)!==dueDay)continue;
+  return {id:key+'r:'+lead,label,lead};
+ }
  return null;
 }

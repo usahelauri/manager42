@@ -147,3 +147,15 @@ test('spoken category aliases and detached labels are routed without leaking int
  assert.throws(()=>infer('Категория Шотский, завтра в 18:00',now),/что нужно сделать/);
  assert.throws(()=>infer('Личные, обновить прайс, категория Шотский',now),/одну категорию/);
 });
+test('daily reminders only before the deadline on its Moscow day; overdue and other repeats are unchanged',()=>{
+ const t=make({repeat:'daily'});
+ for(const days of [7,3,2,1])assert.equal(reminder(t,t.due-days*24*60*60000),null);
+ for(const lead of [360,60,15])assert.equal(reminder(t,t.due-lead*60000)?.lead,lead);
+ assert.equal(reminder(t,t.due+60000)?.late,true);
+ assert.equal(reminder(make({repeat:'weekly'}),t.due-24*60*60000)?.lead,1440);
+ assert.equal(reminder(make({repeat:'weekdays'}),t.due-24*60*60000)?.lead,1440);
+ const overnight=make({repeat:'daily',due:'2026-12-15T00:14'});
+ assert.equal(reminder(overnight,time('2026-12-14T23:59')),null);
+ assert.equal(reminder(overnight,time('2026-12-15T00:00')),null);
+ assert.equal(reminder(make({repeat:'daily',due:'2026-12-15T00:16'}),time('2026-12-15T00:01'))?.lead,15);
+});

@@ -535,3 +535,18 @@ test('owner edits or deletes only delegated tasks, preserving assignment and sto
   assert.equal(sent.some(m=>/Поручение/.test(m.text)),false);
  }finally{Date.now=old;}
 });
+test('scheduled Telegram sends respect midnight and the next daily occurrence',async()=>{
+ reset();
+ const old=Date.now;
+ try{
+  Date.now=()=>parseLocal('2026-12-12T12:05');
+  let state=await app({action:'create',nonce:'daily-same-day-test',task:{title:'Сверить список',category:'market',priority:'red',repeat:'daily',due:'2026-12-13T21:00'}},ctx);
+  const t=state.items.find(i=>i.title==='Сверить список');
+  Date.now=()=>parseLocal('2026-12-12T21:00');await tick({});assert.equal(sent.length,0);
+  Date.now=()=>parseLocal('2026-12-13T15:00');await tick({});assert.equal(sent.length,1);assert.match(sent[0].text,/СВЕРИТЬ СПИСОК/);
+  Date.now=()=>parseLocal('2026-12-13T20:45');await tick({});assert.equal(sent.length,2);
+  await click('done:'+t.id+':'+t.occ);
+  Date.now=()=>parseLocal('2026-12-13T21:00');await tick({});assert.equal(sent.length,2);
+  Date.now=()=>parseLocal('2026-12-14T20:45');await tick({});assert.equal(sent.length,3);
+ }finally{Date.now=old;}
+});
