@@ -9,7 +9,7 @@ export function createReading(initData){
  notice.setAttribute('role','alert');status.setAttribute('role','status');
  panel.append(head,body,notice,status);d.append(panel);document.body.append(d);
  let books=[],pending=false,filter='all',topic=null,query='',visible=60;
- let epubReader,disk;
+ let epubReader,disk,privateLibrary;
  const getEpubReader=()=>epubReader??=import('./epub-reader.js?v=1').then(m=>m.createEpubReader(call)).catch(e=>{epubReader=null;throw e;});
  const openEpub=()=>getEpubReader().then(reader=>reader.open()).catch(()=>{notice.textContent='Не удалось открыть читалку. Повторите ещё раз.';});
  const openDisk=()=>{
@@ -18,6 +18,10 @@ export function createReading(initData){
  };
 
 
+ const openPrivateLibrary=()=>{
+  privateLibrary??=import('./private-epub-library.js?v=1').then(m=>m.createPrivateLibrary(initData,async(blob,name)=>(await getEpubReader()).importBlob(blob,name,{readNow:true}))).catch(e=>{privateLibrary=null;throw e;});
+  void privateLibrary.then(open=>open()).catch(()=>{notice.textContent='Не удалось открыть библиотеку.';});
+ };
  async function call(input){
   const res=await fetch('/api/reading',{method:'POST',headers:{'Content-Type':'application/json'},cache:'no-store',body:JSON.stringify({initData,input})});
   const data=await res.json();
@@ -112,7 +116,7 @@ export function createReading(initData){
   search.type='search';search.placeholder='Поиск по названию';search.setAttribute('aria-label','Поиск по названию');search.value=query;
   search.addEventListener('input',()=>{query=search.value;visible=60;paint();});
   const add=button('＋ Добавить книги',addForm,'primary');add.dataset.readingAdd='';
-  const readActions=el('div',null,'cal-actions');readActions.append(button('Читалка EPUB',openEpub,'primary'),button('Книги с Диска',openDisk));
+  const readActions=el('div',null,'cal-actions');readActions.append(button('Библиотека Олега',openPrivateLibrary,'primary'),button('Читалка EPUB',openEpub),button('Книги с Диска',openDisk));
   body.replaceChildren(readActions,el('p','Прочитано: '+complete+' из '+books.length,'cal-muted'),tabs,search,view,add);
   search.hidden=!books.length;paint();
   function paint(){

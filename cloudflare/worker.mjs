@@ -6,12 +6,14 @@ import taskEndpoint from '../bot/endpoints/tasks.js';
 import message from '../bot/handlers/message.js';
 import callback from '../bot/handlers/callback_query.js';
 import tick from '../bot/tasks/tick.js';
-import {metric,reserveReport,read,mutate,readerProgress} from './storage.mjs';
+import {metric,reserveReport,read,mutate,readerProgress,epubLibrary} from './storage.mjs';
 import {actionMetric,period,reportTime,summary} from './metrics-core.mjs';
 import {direct,voiceFile,handleVoice,launchVoice} from './voice.mjs';
 import {calorieClock, CaloriesError, makeCalories} from './calories.mjs';
 import {ReaderProgressError} from './reader-progress.mjs';
 import {DiskError,makeDiskEpub} from './disk-epub.mjs';
+import {shaHex,isBookId} from './epub-store.mjs';
+import {digest,deadline} from './epub-import-permit.mjs';
 import {ReadingError,makeReading} from './reading.mjs';
 import {delegationDirectory} from '../bot/lib/directory.js';
 export {OlegState} from './storage.mjs';
@@ -40,8 +42,13 @@ async function weekly(now){
 export default {
  async fetch(req,env,ctx){
   const path=new URL(req.url).pathname;
-  if(path==='/health')return json({service:'oleg',release:'private-epub-disk-reader-v42',voiceConfigured:Boolean(env.AI),configured:Boolean(OWNER&&env.OLEG_BOT_TOKEN&&env.OLEG_WEBHOOK_SECRET)});
-  if(path!=='/api/tasks'&&path!=='/api/calories'&&path!=='/api/reading'&&path!=='/api/reading-disk'&&path!=='/telegram/webhook')return env.ASSETS.fetch(req);
+  if(path==='/health')return json({service:'oleg',release:'private-epub-library-v43',voiceConfigured:Boolean(env.AI),configured:Boolean(OWNER&&env.OLEG_BOT_TOKEN&&env.OLEG_WEBHOOK_SECRET)});
+  if(path==='/api/reading-import'){
+   const key=req.headers.get('X-Oleg-Epub-Key');
+   if(req.method!=='PUT'||!OWNER||Date.now()>deadline||!key||!/^[a-f0-9]{64}$/.test(key)||!secureEqual(await shaHex(new TextEncoder().encode(key)),digest))return error('Доступ запрещён.',403);
+   return epubLibrary(OWNER,{init:{method:'PUT',body:req.body,headers:{'Content-Type':req.headers.get('Content-Type')??'','x-epub-size':req.headers.get('x-epub-size')??'','x-epub-title':req.headers.get('x-epub-title')??''}}});
+  }
+  if(path!=='/api/tasks'&&path!=='/api/calories'&&path!=='/api/reading'&&path!=='/api/reading-disk'&&path!=='/api/reading-library'&&path!=='/telegram/webhook')return env.ASSETS.fetch(req);
   if(req.method!=='POST')return error('Метод не поддерживается.',405);
   if(!OWNER||!env.OLEG_BOT_TOKEN||!env.OLEG_WEBHOOK_SECRET)return error('Приложение ещё не подключено.',503);
   if(path==='/telegram/webhook'&&!secureEqual(req.headers.get('X-Telegram-Bot-Api-Secret-Token'),env.OLEG_WEBHOOK_SECRET))return error('Доступ запрещён.',403);
@@ -54,6 +61,13 @@ export default {
   }catch{return error('Неверный запрос.',400);}
   let actor;
   try{
+   if(path==='/api/reading-library'){
+    const actor=(await verifiedUser(body?.initData,env.OLEG_BOT_TOKEN))?.id;
+    if(actor!==OWNER)return error('Раздел доступен только владельцу.',403);
+    if(body?.input?.action==='list')return epubLibrary(actor);
+    if(body?.input?.action==='open'&&isBookId(body.input.id))return epubLibrary(actor,{id:body.input.id});
+    return error('Неизвестное действие.',400);
+   }
    if(path==='/api/reading-disk'){
     const actor=(await verifiedUser(body?.initData,env.OLEG_BOT_TOKEN))?.id;
     if(actor!==OWNER)return error('Раздел доступен только владельцу.',403);

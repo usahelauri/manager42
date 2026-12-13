@@ -1,10 +1,12 @@
 import {DurableObject,env} from 'cloudflare:workers';
 import {apply,empty} from './metrics-core.mjs';
 import {makeReaderProgress,validateReaderProgress,ReaderProgressError} from './reader-progress.mjs';
+import {handleEpubStore} from './epub-store.mjs';
 const fresh=()=>({enabled:false,items:[],drafts:{},delivered:{},seq:0});
 export class OlegState extends DurableObject {
  async fetch(request){
   const path=new URL(request.url).pathname;
+  if(path==='/epub-library')return handleEpubStore(request,this.ctx.storage);
   if(path==='/epub-progress'&&request.method==='POST'){
    try{return Response.json(await makeReaderProgress(this.ctx.storage,validateReaderProgress(await request.json())));}
    catch(e){if(e instanceof ReaderProgressError)return new Response(null,{status:400});throw e;}
@@ -110,4 +112,11 @@ export async function readerProgress(owner,input){
  if(r.status===400)throw new ReaderProgressError('Не удалось сохранить позицию чтения.');
  if(!r.ok)throw Error('Reader progress unavailable');
  return r.json();
+}
+
+export async function epubLibrary(owner,options={}){
+ const bucket=env.OLEG_STATE.get(env.OLEG_STATE.idFromName('private-epub:'+owner));
+ const url=new URL('https://storage.invalid/epub-library');
+ if(options.id)url.searchParams.set('id',options.id);
+ return bucket.fetch(url,options.init);
 }

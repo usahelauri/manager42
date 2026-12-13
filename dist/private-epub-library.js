@@ -1,0 +1,59 @@
+import {bookKey,bookTopics,topicFor} from './reading-topics.js?v=1';
+const make=(tag,text,cls)=>{const a=document.createElement(tag);if(text!=null)a.textContent=text;if(cls)a.className=cls;return a;};
+const button=(text,action,cls='minor')=>{const b=make('button',text,cls);b.type='button';b.onclick=action;return b;};
+export function createPrivateLibrary(initData,openBlob){
+ const dialog=make('dialog',null,'cal-dialog disk-reader'),panel=make('div',null,'panel cal-panel');
+ const header=make('header'),h=make('h2','Библиотека Олега'),close=button('×',()=>dialog.close(),'close');
+ h.id='private-library-title';dialog.setAttribute('aria-labelledby',h.id);close.setAttribute('aria-label','Закрыть');header.append(h,close);
+ const body=make('div',null,'cal-content'),status=make('p',null,'cal-error');status.setAttribute('role','status');
+ panel.append(header,body,status);dialog.append(panel);document.body.append(dialog);
+ let entries=[],busy=false;
+ async function call(input,binary=false){
+  const res=await fetch('/api/reading-library',{method:'POST',headers:{'Content-Type':'application/json'},cache:'no-store',body:JSON.stringify({initData,input})});
+  if(!res.ok){
+   let message='Библиотека недоступна. Попробуйте ещё раз.';
+   try{message=(await res.json()).error||message;}catch{}
+   throw Error(message);
+  }
+  return binary?res.blob():res.json();
+ }
+ function render(){
+  const search=make('input'),grid=make('div'),select=make('select');
+  search.type='search';search.placeholder='Поиск по названию';search.setAttribute('aria-label','Поиск по названию');
+  select.setAttribute('aria-label','Тема');const all=make('option','Все темы');all.value='';select.append(all);
+  const counts=new Map();
+  for(const entry of entries){const t=topicFor(entry);counts.set(t,(counts.get(t)??0)+1);}
+  for(const [id,title] of Object.entries(bookTopics))if(counts.has(id)){
+   const option=make('option',title+' · '+counts.get(id));option.value=id;select.append(option);
+  }
+  body.replaceChildren(make('p','EPUB в вашей закрытой библиотеке: '+entries.length,'cal-muted'),search,select,grid);
+  search.oninput=select.onchange=paint;paint();
+  function paint(){
+   const q=bookKey(search.value).trim(),group=select.value;
+   const items=entries.filter(b=>(!group||topicFor(b)===group)&&(!q||bookKey(b.title).includes(q)));
+   grid.replaceChildren();
+   if(!items.length){grid.append(make('p','Здесь пока нет книг.','cal-muted'));return;}
+   const shelf=make('div',null,'reading-shelves');grid.append(shelf);let end=0;
+   const more=button('Показать ещё',add);
+   function add(){
+    for(const entry of items.slice(end,end+60)){
+     const b=button(entry.title,async()=>{
+      if(busy)return;busy=b.disabled=true;status.textContent='Открываю книгу…';
+      try{
+       const bytes=await call({action:'open',id:entry.id},true);
+       if(dialog.open)await openBlob(bytes,entry.title+'.epub');
+       status.textContent='';
+      }catch(e){status.textContent=e.message;}finally{busy=b.disabled=false;}
+     },'minor reading-shelf');shelf.append(b);
+    }
+    end+=60;more.hidden=end>=items.length;
+   }
+   grid.append(more);add();
+  }
+ }
+ return async ()=>{
+  if(dialog.open)return;dialog.showModal();status.textContent='Открываю библиотеку…';
+  try{entries=(await call({action:'list'})).books.sort((a,b)=>a.title.localeCompare(b.title,'ru'));render();status.textContent='';}
+  catch(e){status.textContent=e.message;}
+ };
+}
