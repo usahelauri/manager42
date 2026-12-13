@@ -1,5 +1,5 @@
 import {goalCard} from './goals.js?v=33';
-import {openOwnerSpaces} from './calories.js?v=52';
+import {openOwnerSpaces} from './calories.js?v=53';
 import {cats,themes,profileState,changePreference,userCategories,sortCategory,levels,repeats,local,taskFields,newTask,finishTask,removeCompleted,finishedLate,upcomingDays,isLate,laterTasks,updateTask,parseLocal,ruleFor,weekdayNames,scheduledDue} from './core.js?v=33';
 const $=s=>document.querySelector(s), root=$('#content'), editor=$('#editor'), form=$('#form');
 const deleteDialog=$('#deleteDialog');

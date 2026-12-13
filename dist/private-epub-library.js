@@ -2,6 +2,12 @@ import {bookKey,bookTopics,topicFor} from './reading-topics.js?v=1';
 import {openPrivatePdf} from './private-pdf-reader.js?v=2';
 const make=(tag,text,cls)=>{const a=document.createElement(tag);if(text!=null)a.textContent=text;if(cls)a.className=cls;return a;};
 const button=(text,action,cls='minor')=>{const b=make('button',text,cls);b.type='button';b.onclick=action;return b;};
+export function catalogBookTitle(value){
+ const full=String(value??'').trim().replace(/^#+\s*/u,'');
+ // Prefer a real subtitle separator, not the period in an initial or abbreviation.
+ const parts=full.split(/\.\s+(?=\p{Lu})|\s+[—–]\s+/u,2);
+ return parts.length>1&&parts[0].length>=6?parts[0]:full;
+}
 export function createPrivateLibrary(initData,openBlob,{openEpub,openDisk,scope=''}={}){
  const dialog=make('dialog',null,'cal-dialog disk-reader'),panel=make('div',null,'panel cal-panel');
  const header=make('header'),h=make('h2','Библиотека Олега'),close=button('×',()=>dialog.close(),'close');
@@ -15,7 +21,7 @@ export function createPrivateLibrary(initData,openBlob,{openEpub,openDisk,scope=
  if(openDisk)sourceActions.append(button('Книги на Яндекс Диске',()=>showSource(openDisk,'Не удалось открыть Яндекс Диск.')));
  sources.append(make('summary','Другие источники'),sourceActions);
  panel.append(header,sources,status,body);dialog.append(panel);document.body.append(dialog);
- let entries=[],busy=false,sending=false,shared=false;
+ let entries=[],busy=false,sending=false;
  async function call(input,binary=false,signal){
   const progress=input.action==='setReaderProgress'||input.action==='getReaderProgress';
   const res=await fetch(progress?'/api/reading':'/api/reading-library',{signal,method:'POST',headers:{'Content-Type':'application/json'},cache:'no-store',body:JSON.stringify({initData,input})});
@@ -27,26 +33,37 @@ export function createPrivateLibrary(initData,openBlob,{openEpub,openDisk,scope=
   return binary==='range'?res.arrayBuffer():binary?res.blob():res.json();
  }
  function render(){
-  const search=make('input'),grid=make('div'),select=make('select');
-  search.type='search';search.placeholder='Поиск по названию';search.setAttribute('aria-label','Поиск по названию');
-  select.setAttribute('aria-label','Тема');const all=make('option','Все темы');all.value='';select.append(all);
   const counts=new Map();
   for(const entry of entries){const t=topicFor(entry);counts.set(t,(counts.get(t)??0)+1);}
-  for(const [id,title] of Object.entries(bookTopics))if(counts.has(id)){
-   const option=make('option',title+' · '+counts.get(id));option.value=id;select.append(option);
+  function categories(focus=false){
+   const heading=make('h3','Выберите категорию');
+   const list=make('div',null,'reading-catalog-categories');
+   for(const [id,title] of Object.entries(bookTopics))if(counts.has(id)){
+    const pick=button('',()=>category(id,title));
+    pick.append(make('span',title),make('small',String(counts.get(id))));
+    list.append(pick);
+   }
+   body.replaceChildren(heading,list);
+   if(!list.children.length)body.append(make('p','Здесь пока нет книг.','cal-muted'));
+   if(focus){heading.tabIndex=-1;heading.focus();}
   }
-  body.replaceChildren(make('p',(shared?'Книг в общей библиотеке: ':'Книг в вашей библиотеке: ')+entries.length,'cal-muted'),search,select,grid);
-  search.oninput=select.onchange=paint;paint();
-  function paint(){
-   const q=bookKey(search.value).trim(),group=select.value;
-   const items=entries.filter(b=>(!group||topicFor(b)===group)&&(!q||bookKey(b.title).includes(q)));
+  function category(group,title){
+   const back=button('‹ Категории',()=>categories(true));
+   const heading=make('h3',title);
+   const search=make('input'),grid=make('div',null,'reading-catalog');
+   search.type='search';search.placeholder='Поиск в категории';search.setAttribute('aria-label','Поиск в категории');
+   body.replaceChildren(back,heading,search,grid);
+   search.oninput=paint;paint();heading.tabIndex=-1;heading.focus();
+   function paint(){
+   const q=bookKey(search.value).trim();
+   const items=entries.filter(b=>topicFor(b)===group&&(!q||bookKey(b.title).includes(q)));
    grid.replaceChildren();
    if(!items.length){grid.append(make('p','Здесь пока нет книг.','cal-muted'));return;}
    const shelf=make('div',null,'reading-shelves');grid.append(shelf);let end=0;
    const more=button('Показать ещё',add);
    function add(){
     for(const entry of items.slice(end,end+60)){
-     const b=button(entry.format==='pdf'?entry.title+' · PDF':entry.title,async()=>{
+     const b=button('',async()=>{
       if(busy)return;busy=b.disabled=true;status.textContent='Открываю книгу…';
       try{
        if(entry.format==='pdf'){
@@ -58,8 +75,12 @@ export function createPrivateLibrary(initData,openBlob,{openEpub,openDisk,scope=
        status.textContent='';
       }catch(e){status.textContent=e.message;}finally{busy=b.disabled=false;}
      },'minor reading-shelf');
+     b.append(make('span',catalogBookTitle(entry.title),'reading-catalog-title'));
+     b.title=entry.title;
+     b.setAttribute('aria-label',entry.title+(entry.format==='pdf'?' · PDF':''));
+     if(entry.format==='pdf')b.append(make('small','PDF','reading-catalog-format'));
      const row=make('div',null,'reading-download-row');
-     const send=button('Отправить в Telegram',async()=>{
+     const send=button('Отправить',async()=>{
       if(sending||busy)return;
       sending=send.disabled=true;status.textContent='Отправляю файл…';
       try{await call({action:'sendFile',id:entry.id,format:entry.format==='pdf'?'pdf':'epub'});status.textContent='Файл отправлен в личный чат с Олегом.';}
@@ -74,10 +95,12 @@ export function createPrivateLibrary(initData,openBlob,{openEpub,openDisk,scope=
    }
    grid.append(more);add();
   }
+  }
+  categories();
  }
  return async ()=>{
   if(dialog.open)return;sources.open=false;dialog.showModal();status.textContent='Открываю библиотеку…';
-  try{const result=await call({action:'list'});entries=result.books.sort((a,b)=>a.title.localeCompare(b.title,'ru'));shared=!!result.shared;render();status.textContent='';}
+  try{const result=await call({action:'list'});entries=result.books.sort((a,b)=>a.title.localeCompare(b.title,'ru'));render();status.textContent='';}
   catch(e){status.textContent=e.message;}
  };
 }

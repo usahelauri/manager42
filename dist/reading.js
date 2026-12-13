@@ -19,7 +19,7 @@ export function createReading(initData,scope=""){
 
 
  const openPrivateLibrary=()=>{
-  privateLibrary??=import('./private-epub-library.js?v=4').then(m=>m.createPrivateLibrary(initData,async(blob,name)=>(await getEpubReader()).importBlob(blob,name,{readNow:true}),{openEpub,openDisk,scope})).catch(e=>{privateLibrary=null;throw e;});
+  privateLibrary??=import('./private-epub-library.js?v=5').then(m=>m.createPrivateLibrary(initData,async(blob,name)=>(await getEpubReader()).importBlob(blob,name,{readNow:true}),{openEpub,openDisk,scope})).catch(e=>{privateLibrary=null;throw e;});
   void privateLibrary.then(open=>open()).catch(()=>{notice.textContent='Не удалось открыть библиотеку.';});
  };
  async function call(input){
@@ -120,7 +120,7 @@ export function createReading(initData,scope=""){
   const help=el('details',null,'reading-help');
   const steps=el('ol');
   steps.append(el('li','В библиотеке нажмите на название, чтобы читать. Олег запомнит, где вы остановились.'),
-   el('li','«Отправить в Telegram» пришлёт файл в личный чат с Олегом. Оттуда его можно открыть в другой читалке. Telegram принимает файлы до 50 МБ.'),
+   el('li','Сначала выберите категорию, затем книгу. «Отправить» пришлёт файл в личный чат с Олегом. Оттуда его можно открыть в другой читалке. Telegram принимает файлы до 50 МБ.'),
    el('li','Чтобы вести свой список, добавьте названия ниже. Отмечайте прочитанное галочкой: эти отметки видите только вы.'));
   help.append(el('summary','Как пользоваться'),steps);
   body.replaceChildren(readActions,help,el('p','Прочитано: '+complete+' из '+books.length,'cal-muted'),tabs,search,view,add);
