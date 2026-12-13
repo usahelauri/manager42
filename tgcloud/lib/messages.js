@@ -39,7 +39,7 @@ export const reminderText=(f,categories,voice,ev)=>{
   return line;
  });
  if(f.delegated)details.unshift('Поручение');
- return [bold('НАПОМИНАНИЕ · '+timing),italic('('+voice+')'),bold(simple(f.title).toLocaleUpperCase('ru')),italic(details.join('\n'))].join('\n\n');
+ return [bold('НАПОМИНАНИЕ · '+timing),bold(simple(f.title).toLocaleUpperCase('ru')),italic(details.join('\n')),italic('('+voice+')')].join('\n\n');
 };
 export const compose=(speech,details,after)=>[bold(speech),details&&italic(details),after&&bold(after)].filter(Boolean).join('\n\n\n');
 export const doneKey=(item)=>({text:'✓ Выполнено',callback_data:'done:'+item.id+':'+item.occ});
