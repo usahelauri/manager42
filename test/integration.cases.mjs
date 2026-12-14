@@ -410,8 +410,16 @@ test('private owner adds two named invitees without sending messages to them; gu
  const names=(await app({action:'delegateList'},ctx)).people.map(p=>p.name);
  assert.deepEqual(names,['Тестовый исполнитель','Первый','Второй']);
  for(const id of [id1,id2])assert.deepEqual((await app({action:'list'},{initData:{user:{id}}})).items,[]);
- await assert.rejects(inviteDelegates(owner,'700003=А;700004=Б;700005=В;700006=Г'),/Никого не добавил/);
- assert.equal((await app({action:'delegateList'},ctx)).people.length,3);
+ const more=Array.from({length:7},(_,i)=>[700003+i,'Участник '+(i+3)]);
+ await inviteDelegates(owner,more.map(([id,name])=>id+'='+name).join(';'));
+ const ten=(await app({action:'delegateList'},ctx)).people;
+ assert.equal(ten.length,10);
+ assert.equal(ten[0].name,'Тестовый исполнитель');
+ assert.equal(ten.at(-1).name,'Участник 9');
+ assert.deepEqual((await app({action:'list'},{initData:{user:{id:700009}}})).items,[]);
+ await assert.rejects(inviteDelegates(owner,'700010=Лишний'),/Никого не добавил/);
+ await assert.rejects(app({action:'list'},{initData:{user:{id:700010}}}),/Доступ/);
+ assert.deepEqual((await app({action:'delegateList'},ctx)).people,ten);
 });
 test('measurable category goals keep stable ownership, handle decrease and appear once in the 21:30 message',async()=>{
  reset();

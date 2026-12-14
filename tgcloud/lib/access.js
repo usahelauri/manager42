@@ -1,6 +1,7 @@
 import {OWNER,accounts as configuredAccounts,allowed as configuredAllowed} from './config.js';
 import {read} from './storage.js';
-export const guestLimit=6;
+import {guestLimit} from './guest-limit.js';
+export {guestLimit};
 export const validGuest=id=>Number.isSafeInteger(id)&&id>0&&id!==OWNER;
 export function accountList(stored){
  const base=configuredAccounts();

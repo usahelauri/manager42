@@ -18,7 +18,7 @@ export async function storeDelegateNames(actor,text){
  const raw=String(text).trim();
  if(raw.length>800)throw new InputError('Слишком длинный список.');
  const rows=raw.split(';').map(s=>s.trim());
- if(rows.length<1||rows.length>6)throw new InputError('Укажите от одного до шести участников.');
+ if(rows.length<1||rows.length>guestLimit)throw new InputError(`Укажите от 1 до ${guestLimit} участников.`);
  const entries=rows.map(s=>/^(\d{4,16})\s*=\s*([^=]{1,60})$/u.exec(s)).filter(Boolean);
  if(entries.length!==rows.length)throw new InputError('Формат: последние цифры ID, знак = и имя. Разделитель — точка с запятой.');
  const mapping=Object.fromEntries(entries.map(([,id,name])=>[id,name]));
@@ -33,7 +33,7 @@ export async function inviteDelegates(actor,text){
  const raw=String(text).trim();
  if(raw.length>450)throw new InputError('Слишком длинный список.');
  const rows=raw.split(';').map(s=>s.trim());
- if(rows.length<1||rows.length>guestLimit)throw new InputError('Укажите от одного до шести участников.');
+ if(rows.length<1||rows.length>guestLimit)throw new InputError(`Укажите от 1 до ${guestLimit} участников.`);
  const entries=rows.map(s=>/^([1-9]\d{4,15})\s*=\s*([^=]{1,60})$/u.exec(s)).filter(Boolean)
   .map(([,id,name])=>[Number(id),name.trim()]);
  if(entries.length!==rows.length||entries.some(([id,name])=>!validGuest(id)||!name||/[\u0000-\u001f\u007f]/u.test(name))||
