@@ -17,7 +17,7 @@ export const db={
 };
 export class EndpointError extends Error{}
 export const api={
- async sendMessage(x){sent.push(x);},
+ async sendMessage(x){sent.push(x);return {message_id:sent.length,chat:{id:x.chat_id}};},
  async answerCallbackQuery(){},
  async editMessageReplyMarkup(x){edited.push(x);}
 };

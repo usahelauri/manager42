@@ -1,4 +1,5 @@
-import {OWNER,appLink,BOT_USERNAME} from './config.mjs';
+import {OWNER,appLink} from './config.mjs';
+import {stickerService,emojiService} from './bot-decoration.mjs';
 import {EndpointError,api,sendBookDocument} from './api.mjs';
 import {secureEqual,verifiedUser} from './auth.mjs';
 import {activeAccounts,hasAccess} from '../bot/lib/access.js';
@@ -6,7 +7,7 @@ import {tasksForVerifiedAccount} from '../bot/endpoints/tasks.js';
 import message from '../bot/handlers/message.js';
 import callback from '../bot/handlers/callback_query.js';
 import tick from '../bot/tasks/tick.js';
-import {metric,reserveReport,read,mutate,readerProgress,epubLibrary,pdfLibrary,privateNotes} from './storage.mjs';
+import {metric,reserveReport,read,mutate,readerProgress,epubLibrary,pdfLibrary,privateNotes,reconcileNotificationClocks,notificationClockReady} from './storage.mjs';
 import {actionMetric,period,reportTime,summary} from './metrics-core.mjs';
 import {direct,voiceFile,handleVoice,launchVoice} from './voice.mjs';
 import {calorieClock, CaloriesError, makeCalories} from './calories.mjs';
@@ -16,39 +17,9 @@ import {shaHex,isBookId} from './epub-store.mjs';
 import {digest,deadline} from './epub-import-permit.mjs';
 import {ReadingError,makeReading} from './reading.mjs';
 import {BookDocumentError,requestBookDocument} from './book-document.mjs';
-import {makePhraseSender} from './phrase-emoji.mjs';
-import {phraseFaces} from '../bot/lib/messages.js';
-import {createStickerService} from './sticker-pack.mjs';
 import {delegationDirectory} from '../bot/lib/directory.js';
 export {OlegState} from './storage.mjs';
 const sharedReadingLibrary=true;
-const stickerServices=new WeakMap();
-function stickerService(runtime){
- let service=stickerServices.get(runtime);
- if(!service){
-  service=createStickerService({api,owner:OWNER,botName:BOT_USERNAME,async readAsset(key){
-   const image=await runtime.ASSETS.fetch(new Request('https://assets.invalid/oleg-stickers/'+key+'.webp'));
-   if(!image.ok)throw Error('Sticker asset unavailable');
-   return image.blob();
-  }});
-  stickerServices.set(runtime,service);
- }
- return service;
-}
-const emojiServices=new WeakMap();
-function emojiService(runtime){
- let service=emojiServices.get(runtime);
- if(!service){
-  const pack=createStickerService({api,owner:OWNER,botName:BOT_USERNAME,definitions:phraseFaces,kind:'custom_emoji',prefix:'miniOlegFaces',title:'Эмодзи Олега',async readAsset(key){
-   const image=await runtime.ASSETS.fetch(new Request('https://assets.invalid/oleg-emoji/'+key+'.webp'));
-   if(!image.ok)throw Error('Emoji asset unavailable');
-   return image.blob();
-  }});
-  service={install:pack.install,send:makePhraseSender({api,files:pack.files})};
-  emojiServices.set(runtime,service);
- }
- return service;
-}
 const reading=makeReading({owner:OWNER,read,mutate,canAccess:hasAccess});
 const diskEpub=makeDiskEpub({owner:OWNER,read,mutate,canAccess:hasAccess});
 const calories=makeCalories({owner:OWNER,read,mutate,send:x=>api.sendMessage(x),async canReceive(id,first){
@@ -78,7 +49,9 @@ export default {
    if(!['GET','HEAD'].includes(req.method))return error('Метод не поддерживается.',405);
    return new Response(null,{status:302,headers:{Location:appLink(),'Cache-Control':'no-store','Referrer-Policy':'no-referrer'}});
   }
-  if(path==='/health')return json({service:'oleg',release:'important-notes-v62',voiceConfigured:Boolean(env.AI),configured:Boolean(OWNER&&env.OLEG_BOT_TOKEN&&env.OLEG_WEBHOOK_SECRET)});
+  if(path==='/health')return json({service:'oleg',release:'notification-alarms-v63',voiceConfigured:Boolean(env.AI),configured:Boolean(OWNER&&env.OLEG_BOT_TOKEN&&env.OLEG_WEBHOOK_SECRET),
+   notificationScheduler:await notificationClockReady().catch(()=>false)?'alarms':'transition'});
+
   if(path==='/api/reading-import'||path==='/api/reading-pdf-import'){
    const key=req.headers.get('X-Oleg-Epub-Key');
    if(req.method!=='PUT'||!OWNER||Date.now()>deadline||!key||!/^[a-f0-9]{64}$/.test(key)||!secureEqual(await shaHex(new TextEncoder().encode(key)),digest))return error('Доступ запрещён.',403);
@@ -234,6 +207,15 @@ export default {
   }
  },
  scheduled(_event,env,ctx){
-  if(OWNER&&env.OLEG_BOT_TOKEN&&env.OLEG_WEBHOOK_SECRET){ctx.waitUntil(tick({},{sendSticker:stickerService(env).reply,sendReminderMessage:emojiService(env).send}));const now=Date.now();if(calorieClock(now).report)ctx.waitUntil(calories.scheduled(now).catch(()=>console.error('Calorie report unavailable')));if(reportTime(now))ctx.waitUntil(weekly(now).catch(()=>console.error('Weekly report unavailable')));}
+  if(OWNER&&env.OLEG_BOT_TOKEN&&env.OLEG_WEBHOOK_SECRET){
+   const now=Date.now();
+   ctx.waitUntil(reconcileNotificationClocks(now).catch(()=>{
+    // Until each alarm is confirmed (or if an hourly repair fails), keep the old
+    // sweep as a fallback. Both paths share a transaction-protected delivery claim.
+    return tick({},{sendSticker:stickerService(env).reply,sendReminderMessage:emojiService(env).send});
+   }));
+   if(calorieClock(now).report)ctx.waitUntil(calories.scheduled(now).catch(()=>console.error('Calorie report unavailable')));
+   if(reportTime(now))ctx.waitUntil(weekly(now).catch(()=>console.error('Weekly report unavailable')));
+  }
  }
 };

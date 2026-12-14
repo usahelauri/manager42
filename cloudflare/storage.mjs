@@ -5,10 +5,69 @@ import {handleEpubStore} from './epub-store.mjs';
 import {handlePdfStore} from './pdf-store.mjs';
 import {userCategories} from '../bot/lib/core.js';
 import {NotesError,updateNotes} from './notes.mjs';
+import {OWNER} from './config.mjs';
+import {accountList,hasAccess} from '../bot/lib/access.js';
+import {delegationDirectory} from '../bot/lib/directory.js';
+import {quiet,local} from '../bot/lib/core.js';
+import {hasDelegationNotice,nextNotificationAt} from '../bot/lib/notification-plan.js';
+import {tickUser} from '../bot/tasks/tick.js';
+import {stickerService,emojiService} from './bot-decoration.mjs';
 const fresh=()=>({enabled:false,items:[],drafts:{},delivered:{},seq:0});
+const currentState=async storage=>(await storage.get('snapshot'))??{version:0,data:fresh()};
+const alarmActor='notification-alarm-actor-v1';
+const activeClock='notification-alarm-ready-v1';
+async function adjustAlarm(txn,state,now,actor){
+ const next=nextNotificationAt(state,now,actor),prior=await txn.getAlarm();
+ if(next===null){if(prior!==null)await txn.deleteAlarm();}
+ else if(prior!==next)await txn.setAlarm(next);
+ return next;
+}
 export class OlegState extends DurableObject {
+ async alarm(){
+  const storage=this.ctx.storage,actor=await storage.get(alarmActor);
+  if(!Number.isSafeInteger(actor)||actor<=0||!this.env.OLEG_BOT_TOKEN)return;
+  try{
+   if(!(await hasAccess(actor)))return; // Hourly reconciliation rechecks permission and repairs missed alarms.
+   const now=Date.now();
+   if(!quiet(now)){
+    const {data}=await currentState(storage);
+    const people=actor!==OWNER&&hasDelegationNotice(data,now)?await delegationDirectory():[];
+    await tickUser({alarm:true},actor,now,people,stickerService(this.env).reply,emojiService(this.env).send,{
+     get:async()=> (await currentState(storage)).data,
+     change:(_id,fn)=>storage.transaction(async txn=>{
+      const snapshot=await currentState(txn);
+      const out=fn(snapshot.data);
+      await txn.put('snapshot',{version:snapshot.version+1,data:snapshot.data});
+      return out;
+     })
+    });
+   }
+   await storage.transaction(async txn=>adjustAlarm(txn,(await currentState(txn)).data,Date.now(),actor));
+  }catch(e){
+   // A reseed or temporary runtime failure does not drop the user's alarm.
+   // Any send whose result is uncertain remains guarded by its persisted claim.
+   console.error('Notification alarm failed',e?.name??'unknown');
+   const pending=await storage.getAlarm();
+   const retryAt=Date.now()+30000;
+   if(pending===null||pending>retryAt)await storage.setAlarm(retryAt);
+  }
+ }
  async fetch(request){
   const path=new URL(request.url).pathname;
+  if(path==='/notifications/enable'&&request.method==='POST'){
+   const {actor}=await request.json();
+   if(!Number.isSafeInteger(actor)||actor<=0)return new Response(null,{status:400});
+   await this.ctx.storage.transaction(async txn=>{
+    if((await txn.get(alarmActor))!==actor)await txn.put(alarmActor,actor);
+    await adjustAlarm(txn,(await currentState(txn)).data,Date.now(),actor);
+   });
+   return new Response(null,{status:204});
+  }
+  if(path==='/notifications/ready'){
+   if(request.method==='GET')return Response.json({ready:(await this.ctx.storage.get(activeClock))===true});
+   if(request.method==='POST'){await this.ctx.storage.put(activeClock,true);return new Response(null,{status:204});}
+   return new Response(null,{status:405});
+  }
   if(path==='/notes'&&request.method==='POST'){
    try{
     const {input,legacy}=await request.json();
@@ -83,11 +142,16 @@ export class OlegState extends DurableObject {
    return Response.json(snapshot??{version:0,data:fresh()});
   }
   if(request.method!=='PUT')return new Response(null,{status:405});
-  const {version,data}=await request.json();
+  const {version,data,owner}=await request.json();
   const ok=await this.ctx.storage.transaction(async txn=>{
    const prev=await txn.get('snapshot');
    if((prev?.version??0)!==version)return false;
    await txn.put('snapshot',{version:version+1,data});
+   let actor=await txn.get(alarmActor);
+   if(!actor&&Number.isSafeInteger(owner)&&owner>0){
+    actor=owner;await txn.put(alarmActor,actor);
+   }
+   if(actor)await adjustAlarm(txn,data,Date.now(),actor);
    return true;
   });
   return new Response(null,{status:ok?204:409});
@@ -105,13 +169,32 @@ export async function mutate(owner,fn){
  for(let i=0;i<5;i++){
   const {data,version}=await get(s);
   const out=fn(data);
-  const r=await s.fetch('https://storage.invalid/state',{method:'PUT',body:JSON.stringify({version,data})});
+  const r=await s.fetch('https://storage.invalid/state',{method:'PUT',body:JSON.stringify({version,data,owner})});
   if(r.ok)return out;
   if(r.status!==409)throw new Error('Не удалось сохранить задачи.');
  }
  throw new Error('Одновременное изменение. Повторите ещё раз.');
 }
 
+export async function notificationClockReady(){
+ if(!OWNER)return false;
+ const response=await stub(OWNER).fetch('https://storage.invalid/notifications/ready');
+ if(!response.ok)throw Error('Notification clock status unavailable');
+ return (await response.json()).ready===true;
+}
+export async function reconcileNotificationClocks(now){
+ const ready=await notificationClockReady();
+ if(ready&&local(now).slice(14,16)!=='00')return true;
+ const ids=accountList((await read(OWNER)).invitedGuestIds),results=await Promise.allSettled(ids.map(actor=>stub(actor).fetch('https://storage.invalid/notifications/enable',{
+  method:'POST',body:JSON.stringify({actor})
+ }).then(r=>{if(!r.ok)throw Error('Alarm could not be set');})));
+ if(results.some(r=>r.status==='rejected'))throw Error('Notification clock setup incomplete');
+ if(!ready){
+  const response=await stub(OWNER).fetch('https://storage.invalid/notifications/ready',{method:'POST'});
+  if(!response.ok)throw Error('Notification clock migration not recorded');
+ }
+ return true;
+}
 export function privateNotes(owner,input,legacy){
  return stub(owner).fetch('https://storage.invalid/notes',{method:'POST',body:JSON.stringify({input,legacy})});
 }
