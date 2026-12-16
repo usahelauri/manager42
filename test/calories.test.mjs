@@ -11,7 +11,7 @@ function setup(){
  const write=async(input)=>{const {day,rev}=await list();return service.endpoint(101,{day,rev,...input});};
  return {service,write,list,sent,at:x=>{clock=Date.parse(x);}};
 }
-test('owner only, exactly matched recipient, no food forwarded before explicit send or 22:00',async()=>{
+test('owner only, exactly matched recipient, no food forwarded before explicit send or 23:59',async()=>{
  const {service,list,write,sent}=setup();
  await assert.rejects(service.endpoint(102,{action:'list'}),/только владельцу/);
  await assert.rejects(service.endpoint(102,{action:'send'}),/только владельцу/);
@@ -21,7 +21,8 @@ test('owner only, exactly matched recipient, no food forwarded before explicit s
  await service.setRecipient(101,102);
  assert.equal((await list()).shared,true);
  await write({action:'saveMeal',title:'Гречка',grams:'125,5',kcal:'141,5'});
- await service.scheduled(Date.parse('2026-12-09T18:59:00Z'));
+ await service.scheduled(Date.parse('2026-12-09T19:00:00Z'));
+ await service.scheduled(Date.parse('2026-12-09T20:58:00Z'));
  assert.equal(sent.length,0);
  assert.equal((await list()).preview.includes('Гречка'),false);
 });
@@ -51,10 +52,10 @@ test('manual early send is private to the two recipients; unchanged daily summar
  assert.match(sent[0].text,/Салат · 100 г · 300 ккал/);
  assert.match(sent[0].text,/Дефицит:/);
  await write({action:'send'});
- await service.scheduled(Date.parse('2026-12-09T19:00:00Z'));
+ await service.scheduled(Date.parse('2026-12-09T20:59:00Z'));
  assert.equal(sent.length,2);
 });
-test('22:00 sends changed early report once; if required inputs are absent, send notice only',async()=>{
+test('23:59 skips earlier manual send even after edits; an incomplete unsent day gets notice only',async()=>{
  const {service,write,sent,at}=setup();
  await service.setRecipient(101,102);
  await write({action:'saveMeal',title:'Салат',grams:100,kcal:300});
@@ -62,13 +63,12 @@ test('22:00 sends changed early report once; if required inputs are absent, send
  await write({action:'expense',mode:'active',kcal:400});
  await write({action:'send'});
  await write({action:'saveMeal',title:'Курица',grams:120,kcal:100});
- await service.scheduled(Date.parse('2026-12-09T19:00:00Z'));
- await service.scheduled(Date.parse('2026-12-09T19:01:00Z'));
- assert.equal(sent.length,4);
- assert.match(sent[3].text,/Курица/);
+ await service.scheduled(Date.parse('2026-12-09T20:59:00Z'));
+ await service.scheduled(Date.parse('2026-12-09T20:59:30Z'));
+ assert.equal(sent.length,2);
  at('2026-12-10T12:00:00Z');
  await write({action:'saveMeal',title:'Не раскрывать неполный отчёт',grams:120,kcal:100});
- await service.scheduled(Date.parse('2026-12-10T19:00:00Z'));
+ await service.scheduled(Date.parse('2026-12-10T20:59:00Z'));
  assert.deepEqual(sent.slice(-2).map(m=>m.text),Array(2).fill('Отчёт Михаила · 10.12.2026\n\nОтчёт не заполнен.'));
 });
 test('rejects invalid numbers, stale changes and yesterday actions',async()=>{
@@ -80,4 +80,16 @@ test('rejects invalid numbers, stale changes and yesterday actions',async()=>{
  assert.equal(calorieClock(Date.parse('2026-12-09T21:00:00Z')).day,'2026-12-10');
  await assert.rejects(service.endpoint(101,{action:'send',day:item.day,rev:item.rev}),/новый день/);
  assert.equal((await list()).meals.length,0);
+});
+
+test('unsent completed report goes once at 23:59 Moscow, not at 22:00 or midnight',async()=>{
+ const {service,write,sent}=setup();
+ await service.setRecipient(101,102);
+ await write({action:'saveMeal',title:'Салат',grams:100,kcal:300});
+ await write({action:'expense',mode:'active',kcal:400});
+ for(const at of ['19:00:00','20:58:59'])await service.scheduled(Date.parse('2026-12-09T'+at+'Z'));
+ assert.equal(sent.length,0);
+ for(const at of ['20:59:00','20:59:45','21:00:00'])await service.scheduled(Date.parse('2026-12-09T'+at+'Z'));
+ assert.deepEqual(sent.map(x=>x.chat_id),[101,102]);
+ assert.match(sent[1].text,/Салат/);
 });
