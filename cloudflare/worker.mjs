@@ -49,7 +49,7 @@ export default {
    if(!['GET','HEAD'].includes(req.method))return error('Метод не поддерживается.',405);
    return new Response(null,{status:302,headers:{Location:appLink(),'Cache-Control':'no-store','Referrer-Policy':'no-referrer'}});
   }
-  if(path==='/health')return json({service:'oleg',release:'private-guest-limit-v64',voiceConfigured:Boolean(env.AI),configured:Boolean(OWNER&&env.OLEG_BOT_TOKEN&&env.OLEG_WEBHOOK_SECRET),
+  if(path==='/health')return json({service:'oleg',release:'calorie-report-2359-v65',voiceConfigured:Boolean(env.AI),configured:Boolean(OWNER&&env.OLEG_BOT_TOKEN&&env.OLEG_WEBHOOK_SECRET),
    notificationScheduler:await notificationClockReady().catch(()=>false)?'alarms':'transition'});
 
   if(path==='/api/reading-import'||path==='/api/reading-pdf-import'){
@@ -150,7 +150,7 @@ export default {
    }
    const text=body?.message?.text;
    if(chat?.type==='private'&&body?.message?.from?.id===OWNER&&chat.id===OWNER&&typeof text==='string'&&/^\/calorie_recipient(?:@OlegPitlaneTasksBot)?(?:\s|$)/i.test(text)){
-    let response='Рома подключён к отчёту калорий. Автоотправка в 22:00.';
+    let response='Рома подключён к отчёту калорий. Автоотправка в 23:59 МСК, если отчёт не отправили раньше.';
     try{
      const match=/^\/calorie_recipient(?:@OlegPitlaneTasksBot)?\s+([1-9]\d{0,15})\s*$/i.exec(text);
      await calories.setRecipient(OWNER,Number(match?.[1]));
@@ -206,7 +206,7 @@ export default {
    return error('Не удалось обработать запрос. Повторите позже.',503);
   }
  },
- scheduled(_event,env,ctx){
+ scheduled(event,env,ctx){
   if(OWNER&&env.OLEG_BOT_TOKEN&&env.OLEG_WEBHOOK_SECRET){
    const now=Date.now();
    ctx.waitUntil(reconcileNotificationClocks(now).catch(()=>{
@@ -214,7 +214,8 @@ export default {
     // sweep as a fallback. Both paths share a transaction-protected delivery claim.
     return tick({},{sendSticker:stickerService(env).reply,sendReminderMessage:emojiService(env).send});
    }));
-   if(calorieClock(now).report)ctx.waitUntil(calories.scheduled(now).catch(()=>console.error('Calorie report unavailable')));
+   const reportAt=event?.scheduledTime??now;
+   if(calorieClock(reportAt).report)ctx.waitUntil(calories.scheduled(reportAt).catch(()=>console.error('Calorie report unavailable')));
    if(reportTime(now))ctx.waitUntil(weekly(now).catch(()=>console.error('Weekly report unavailable')));
   }
  }
