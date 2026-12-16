@@ -105,7 +105,7 @@ export function openOwnerSpaces(initData,route,{isOwner=true,scope=""}={}){
   }else spending.append(el('p','Укажите активный или общий расход за день.','cal-muted'));
   spending.append(button(state.expense?'Изменить расход':'Указать расход',editExpense));
   const end=el('section',null,'cal-section');
-  end.append(button('Подвести итог сейчас',showReport,'primary'),el('p',state.shared?'В 22:00 отчёт придёт вам и Роме. Рома не видит дневник.':'В 22:00 отчёт придёт вам. Рома пока не подключён.','cal-muted'));
+  end.append(button('Подвести итог сейчас',showReport,'primary'),el('p',state.shared?'Если не отправить отчёт вручную, в 23:59 МСК он придёт вам и Роме. Рома не видит дневник.':'Если не отправить отчёт вручную, в 23:59 МСК он придёт вам. Рома пока не подключён.','cal-muted'));
   body.replaceChildren(info,totals(),mealSection,spending,end);
  }
  const edit=dialog('Open Food'), editor=el('form',null,'cal-form'), editError=el('p',null,'cal-error');
@@ -161,7 +161,7 @@ export function openOwnerSpaces(initData,route,{isOwner=true,scope=""}={}){
    try{
     const next=await call({action:'send',day:state.day,rev:state.rev});state=next;
     const r=next.result;
-    outcome.textContent=r.failed?'Не всем получателям удалось отправить отчёт.':r.sent?'Отчёт отправлен. Без изменений повторно в 22:00 не уйдёт.':'Этот вариант уже отправлялся.';
+    outcome.textContent=r.failed?'Не всем получателям удалось отправить отчёт.':r.sent?'Отчёт отправлен. Автоматического повтора в 23:59 МСК не будет.':'Этот вариант уже отправлялся.';
     keepDisabled=!r.failed;
    }catch(e){outcome.textContent=e.message;}
    finally{pending=false;send.disabled=keepDisabled;}

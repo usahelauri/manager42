@@ -3,7 +3,7 @@ const bad=text=>{throw new CaloriesError(text);};
 const own=(o,k)=>Object.hasOwn(o,k);
 export function calorieClock(now){
  const stamp=new Date(now+3*3600000).toISOString();
- return {day:stamp.slice(0,10),report:stamp.slice(11,16)>='22:00'};
+ return {day:stamp.slice(0,10),report:stamp.slice(11,16)==='23:59'};
 }
 const empty=()=>({meals:[],expense:null,rev:0,delivery:{},seq:0});
 const base=2000;
@@ -67,7 +67,13 @@ export function makeCalories({owner,read,mutate,send,canReceive,now=Date.now}){
    if(!force&&record.autoDone)return null;
    const key=s.complete?'v'+record.rev:'incomplete';
    const targets=[owner,...(verified&&d.recipient===before.recipient?[d.recipient]:[])];
-   const pending=targets.filter(id=>!own(record.delivery,id)||record.delivery[id].key!==key||(force&&record.delivery[id].status==='rejected'));
+   const pending=targets.filter(id=>{
+    if(!own(record.delivery,id))return true;
+    const previous=record.delivery[id];
+    // A prior send (even an older revision) is not repeated automatically.
+    // Retry only confirmed rejections; pending/unknown may have reached Telegram.
+    return previous.status==='rejected'||(force&&previous.key!==key);
+   });
    if(!force)record.autoDone=true;
    for(const id of pending)record.delivery[id]={key,status:'pending'};
    return {pending,already:targets.length-pending.length,key,text:reportText(day,record),blocked:d.recipient&&targets.length===1?1:0};
