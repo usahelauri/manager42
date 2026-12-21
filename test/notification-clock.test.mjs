@@ -63,3 +63,23 @@ test('a crash after claim is recorded once; obsolete queued reminders are discar
  assert.equal(reserveNotification(d,'pending',now+ms,null),null);
  assert.equal(Object.hasOwn(d.notificationJobs,'pending'),false);
 });
+test('a late task has one daily delivery slot; alarm scheduling skips hourly repeats',()=>{
+ const t=task('2026-12-14T14:15'),state=active([t]);
+ const due=t.due, sent=reminder(t,due);
+ state.delivered[sent.id]=due;
+ state.delivered['morning:2026-12-14']=time('2026-12-14T09:00');
+ assert.equal(reminder(t,due+60*ms),null);
+ assert.equal(nextNotificationAt(state,due+60*ms),time('2026-12-14T21:30'));
+ const next=time('2026-12-15T14:15');
+ state.delivered['morning:2026-12-15']=time('2026-12-15T09:00');
+ assert.equal(nextNotificationAt(state,next-60*ms),next);
+ assert.notEqual(reminder(t,next).id,sent.id);
+ t.done=true;
+ assert.equal(nextNotificationAt(state,next-60*ms),time('2026-12-15T21:30'));
+});
+test('a legacy hourly delivery on rollout day also suppresses the new daily slot',()=>{
+ const t=task('2026-12-14T14:15'),state=active([t]);
+ state.delivered['morning:2026-12-14']=time('2026-12-14T09:00');
+ state.delivered['3:1:late:0']=t.due;
+ assert.equal(nextNotificationAt(state,t.due+ms),time('2026-12-14T21:30'));
+});
