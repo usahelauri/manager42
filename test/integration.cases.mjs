@@ -357,7 +357,7 @@ test('delegation protects private tasks, supports recurring assignments, and rep
   await assert.rejects(app({...delegate,assignee:999999},ctx),/подключённого исполнителя/);
   assert.equal((await app(delegate,ctx)).notified,true);
   assert.equal((await app(delegate,ctx)).duplicate,true);
-  assert.equal(sent.filter(m=>m.chat_id===guest&&m.text.includes('Новое поручение')).length,1);
+  assert.equal(sent.filter(m=>m.chat_id===guest&&m.text.includes('Михаил составил вам просьбу')).length,1);
   const guestState=await app({action:'list'},guestCtx);
   const t=guestState.items.find(x=>x.delegated);
   assert.equal(guestState.items.filter(x=>x.delegated).length,1);
@@ -369,11 +369,11 @@ test('delegation protects private tasks, supports recurring assignments, and rep
   await assert.rejects(app({action:'reschedule',id:t.id,occ:t.occ,rev:t.rev,due:'2026-12-10T18:00'},guestCtx),/владелец/);
   Date.now=()=>parseLocal('2026-12-10T13:01');
   await tick({});await tick({});
-  assert.equal(sent.filter(m=>m.chat_id===owner&&m.text.includes('Поручение · Просрочка')).length,1);
+  assert.equal(sent.filter(m=>m.chat_id===owner&&m.text.includes('Просьба · Просрочка')).length,1);
   await app({action:'done',id:t.id,occ:t.occ},guestCtx);
   await tick({});await tick({});
-  assert.equal(sent.filter(m=>m.chat_id===owner&&m.text.includes('Поручение выполнено')).length,1);
-  assert.equal(sent.filter(m=>m.chat_id===owner&&m.text.includes('Поручение · Просрочка')).length,1);
+  assert.equal(sent.filter(m=>m.chat_id===owner&&m.text.includes('Просьба выполнена')).length,1);
+  assert.equal(sent.filter(m=>m.chat_id===owner&&m.text.includes('Просьба · Просрочка')).length,1);
   const after=await app({action:'list'},guestCtx);
   const ownerTasks=(await app({action:'delegateList'},ctx)).items;
   assert.deepEqual(ownerTasks.map(x=>[x.id,x.occ,x.done]),[[t.id,t.occ+1,false]]);
@@ -475,7 +475,7 @@ test('reminders emphasize the title only, preserving metadata and escaping text'
  assert.equal(msg,bold('НАПОМИНАНИЕ · ⏳ Осталось 6 часов')+'\n\n<b>КУПИТЬ ЁЛКУ &lt;3 &amp; ГИРЛЯНДУ</b>\n\n<i>Категория: Дела &amp; дом\n🟡 Важность: Важная\n📅 Срок: 11.12.2026 в 18:00</i>\n\n'+italic('🤨 «Сверь <срок>»'));
  const delegated=reminderText({...t,delegated:true},{},'Срок вышел',{late:true});
  assert.match(delegated,/^<b>НАПОМИНАНИЕ · 🚨 ПРОСРОЧКА<\/b>/u);
- assert.match(delegated,/<i>Поручение\n📅 Срок:/u);
+ assert.match(delegated,/<i>Просьба\n📅 Срок:/u);
  assert.doesNotMatch(delegated,/Категория:|Важность:/);
 
 });
@@ -520,27 +520,27 @@ test('owner edits or deletes only delegated tasks, preserving assignment and sto
   const personal={title:'Приватная задача',category:'work',priority:'yellow',repeat:'none',due:'2026-12-13T16:00'};
   const personalState=await app({action:'create',nonce:'personal-task-002',task:personal},guestCtx);
   const own=personalState.items[0];
-  const base={title:'Тест поручения',repeat:'none',due:'2026-12-13T13:00'};
+  const base={title:'Тест просьбы',repeat:'none',due:'2026-12-13T13:00'};
   await app({action:'delegateCreate',assignee:guest,nonce:'delegate-unique-002',task:base},ctx);
   const [original]=(await app({action:'delegateList'},ctx)).items;
-  const edit={action:'delegateEdit',...ref(original),task:{...base,title:'Обновлённое поручение',repeat:'daily',rule:{time:'17:00'}}};
+  const edit={action:'delegateEdit',...ref(original),task:{...base,title:'Обновлённая просьба',repeat:'daily',rule:{time:'17:00'}}};
   await assert.rejects(app(edit,guestCtx),/только владельцу/);
   await assert.rejects(app({action:'delegateDelete',...ref(original)},guestCtx),/только владельцу/);
-  await assert.rejects(app({...edit,id:own.id},ctx),/изменилось/);
-  await assert.rejects(app({action:'delegateDelete',...ref(original),id:own.id},ctx),/изменилось/);
+  await assert.rejects(app({...edit,id:own.id},ctx),/изменилась/);
+  await assert.rejects(app({action:'delegateDelete',...ref(original),id:own.id},ctx),/изменилась/);
   await assert.rejects(app({...edit,task:{...base,due:'2026-12-13T11:00'}},ctx),/будущий срок/);
   await app(edit,ctx);
   const [changed]=(await app({action:'delegateList'},ctx)).items;
   const afterEdit=(await app({action:'list'},guestCtx)).items.find(t=>t.id===changed.id);
-  assert.equal(afterEdit.title,'Обновлённое поручение');
+  assert.equal(afterEdit.title,'Обновлённая просьба');
   assert.equal(afterEdit.due,parseLocal('2026-12-13T17:00'));
   assert.equal(afterEdit.rule.time,'17:00');
   assert.equal(changed.assignee,guest);
-  await assert.rejects(app({action:'delegateDelete',...ref(original)},ctx),/изменилось/);
+  await assert.rejects(app({action:'delegateDelete',...ref(original)},ctx),/изменилась/);
   await assert.rejects(app({action:'done',id:original.id,occ:original.occ},guestCtx),/не актуальна/);
   Date.now=()=>parseLocal('2026-12-13T13:01');
   sent.length=0;await tick({});
-  assert.equal(sent.some(m=>/Поручение/.test(m.text)),false);
+  assert.equal(sent.some(m=>/Просьба/.test(m.text)),false);
   await app({action:'done',id:changed.id,occ:changed.occ},guestCtx);
   const current=(await app({action:'delegateList'},ctx)).items;
   assert.equal(current.length,1);
@@ -549,14 +549,14 @@ test('owner edits or deletes only delegated tasks, preserving assignment and sto
   assert.equal(recurring.due,parseLocal('2026-12-14T17:00'));
   const completed=(await app({action:'list'},guestCtx)).items.find(t=>t.delegated&&t.done);
   const stale={...ref(completed),assignee:guest};
-  await assert.rejects(app({...edit,...stale},ctx),/уже выполнено/);
-  await assert.rejects(app({action:'delegateDelete',...stale},ctx),/уже выполнено/);
+  await assert.rejects(app({...edit,...stale},ctx),/уже выполнена/);
+  await assert.rejects(app({action:'delegateDelete',...stale},ctx),/уже выполнена/);
   await app({action:'delegateDelete',...ref(recurring)},ctx);
   assert.equal((await app({action:'delegateList'},ctx)).items.length,0);
-  assert.deepEqual((await app({action:'list'},guestCtx)).items.map(t=>t.title),['Приватная задача','Обновлённое поручение']);
-  await tick({});assert.equal(sent.filter(m=>m.chat_id===owner&&/Поручение выполнено/.test(m.text)).length,1);
+  assert.deepEqual((await app({action:'list'},guestCtx)).items.map(t=>t.title),['Приватная задача','Обновлённая просьба']);
+  await tick({});assert.equal(sent.filter(m=>m.chat_id===owner&&/Просьба выполнена/.test(m.text)).length,1);
   Date.now=()=>parseLocal('2026-12-14T17:01');sent.length=0;await tick({});
-  assert.equal(sent.some(m=>/Поручение/.test(m.text)),false);
+  assert.equal(sent.some(m=>/Просьба/.test(m.text)),false);
  }finally{Date.now=old;}
 });
 test('scheduled Telegram sends respect midnight and the next daily occurrence',async()=>{
@@ -579,14 +579,14 @@ test('a completed one-off assignment disappears only from the sending owner list
  reset();const old=Date.now, guest=271828, guestCtx={initData:{user:{id:guest}}};
  try{
   Date.now=()=>parseLocal('2026-12-13T12:00');
-  await app({action:'delegateCreate',assignee:guest,nonce:'delegation-single-done',task:{title:'Разовое поручение',repeat:'none',due:'2026-12-13T14:00'}},ctx);
+  await app({action:'delegateCreate',assignee:guest,nonce:'delegation-single-done',task:{title:'Разовая просьба',repeat:'none',due:'2026-12-13T14:00'}},ctx);
   const [t]=(await app({action:'delegateList'},ctx)).items;
   await app({action:'done',id:t.id,occ:t.occ},guestCtx);
   assert.deepEqual((await app({action:'delegateList'},ctx)).items,[]);
   const [finished]=(await app({action:'list'},guestCtx)).items;
   assert.equal(finished.done,true);
   await tick({});await tick({});
-  assert.equal(sent.filter(m=>m.chat_id===owner&&/Поручение выполнено/.test(m.text)).length,1);
+  assert.equal(sent.filter(m=>m.chat_id===owner&&/Просьба выполнена/.test(m.text)).length,1);
  }finally{Date.now=old;}
 });
 

@@ -59,7 +59,7 @@ function card(d,dayGroup=false){
  const info=mk('div','meta');
  const [datePart,timePart]=d.due?local(d.due).split('T'):[];
  const date=d.due?((dayGroup||datePart===local(state.now).slice(0,10))?timePart:datePart.split('-').reverse().join('.')+' · '+timePart):(d.done?'Дедлайн не назначен':'Назначить дедлайн');
- if(d.delegated)info.append(mk('span','delegate-label','Поручение'));
+ if(d.delegated)info.append(mk('span','delegate-label','Просьба'));
  else info.append(mk('span','prio '+d.priority,levels[d.priority]),mk('span',null,(state.categories??cats)[d.category]));
  info.append(mk('span',null,date));
  if(d.repeat!=='none')info.append(mk('span',null,repeats[d.repeat]));
@@ -106,7 +106,7 @@ function render(){
  if(active==='delegation'&&!canViewDelegation)active='today';
  const delegating=active==='delegation';
  $('footer').hidden=delegating&&!state.canDelegate;
- const addLabel=delegating?'Новое поручение':'Новая задача';
+ const addLabel=delegating?'Новая просьба':'Новая задача';
  $('#add .add-label').textContent=addLabel;
  $('#add').setAttribute('aria-label',addLabel);
  $('#add').disabled=delegating&&!delegation?.people?.length;
@@ -116,7 +116,7 @@ function render(){
  $('#category').replaceChildren();options('#category',state.categories??cats);
  const friendly=fullDate.format(state.now);
  $('#day').textContent=friendly.toUpperCase();
- $('#heading').textContent={today:'Ближайшие',categories:'Категории',done:'Готово',late:'Просрочено',delegation:'Поручения'}[active];
+ $('#heading').textContent={today:'Ближайшие',categories:'Категории',done:'Готово',late:'Просрочено',delegation:'Просьбы'}[active];
  const all=state.items??[];
  const score={red:0,yellow:1,green:2};
  const run=all.filter(d=>!d.done).sort((a,b)=>score[a.priority]-score[b.priority]||(a.due??Infinity)-(b.due??Infinity)||a.created-b.created);
@@ -124,7 +124,7 @@ function render(){
  const missing=run.filter(d=>!d.due);
  const overdue=all.filter(d=>isLate(d,state.now)||finishedLate(d)).sort((a,b)=>a.due-b.due);
  const done=all.filter(d=>d.done&&!finishedLate(d)).sort((a,b)=>b.completed-a.completed);
- $('#subtitle').textContent={today:'Сегодня, завтра и послезавтра.',categories:'Откройте нужное направление.',done:'Задачи без просрочки. Останутся здесь, пока вы их не удалите.',late:'Все категории вместе, в том числе задачи, закрытые с опозданием.',delegation:state.canDelegate?'Здесь только открытые поручения.':'Поручения, назначенные вам.'}[active];
+ $('#subtitle').textContent={today:'Сегодня, завтра и послезавтра.',categories:'Откройте нужное направление.',done:'Задачи без просрочки. Останутся здесь, пока вы их не удалите.',late:'Все категории вместе, в том числе задачи, закрытые с опозданием.',delegation:state.canDelegate?'Здесь только открытые просьбы.':'Просьбы к вам.'}[active];
  for(const b of document.querySelectorAll('#nav button'))b.setAttribute('aria-pressed',String(b.dataset.view===active));
  root.replaceChildren();
  if(delegating){renderDelegation();return;}
@@ -192,9 +192,9 @@ async function mark(d,b){
 function askDelete(t,delegated=false){
  if(deleteDialog.open||loading)return;
  deleting={...t,delegated};
- $('#deleteTitle').textContent=delegated?'Удалить поручение?':'Удалить завершённую задачу?';
+ $('#deleteTitle').textContent=delegated?'Удалить просьбу?':'Удалить завершённую задачу?';
  $('#deleteTaskNote').hidden=!delegated;
- $('#deleteTaskNote').textContent=delegated?(t.done?'Поручение исчезнет из истории у вас и исполнителя.':'Поручение исчезнет у вас и исполнителя. Напоминания прекратятся.'):'';
+ $('#deleteTaskNote').textContent=delegated?(t.done?'Просьба исчезнет из истории у вас и получателя.':'Просьба исчезнет у вас и получателя. Напоминания прекратятся.'):'';
  $('#deleteTaskName').textContent=t.title;
  $('#deleteError').textContent='';
  deleteDialog.showModal();
@@ -210,7 +210,7 @@ $('#deleteTask').onclick=async()=>{
    await call({action:'delegateDelete',...delegateRef(deleting)});
    deleteDialog.close();
    void refreshDelegation();
-   notice('Поручение удалено.');
+   notice('Просьба удалена.');
    return;
   }
   state=await call({action:'deleteCompleted',id:deleting.id});
@@ -262,7 +262,7 @@ function openForm(d=null,c=null,mode='task',draft=null){
  if(moving)$('#due').min=local(state.now+60000);
  else $('#due').removeAttribute('min');
  $('#save').textContent=moving?'Перенести':mode==='draft'?'Сохранить задачу':'Сохранить';
- $('#error').textContent='';$('#editorTitle').textContent=moving?'Перенести дедлайн':mode==='draft'?'Исправить черновик':assigning?'Новое поручение':delegateEdit?'Изменить поручение':d?'Изменить задачу':'Новая задача';
+ $('#error').textContent='';$('#editorTitle').textContent=moving?'Перенести дедлайн':mode==='draft'?'Исправить черновик':assigning?'Новая просьба':delegateEdit?'Изменить просьбу':d?'Изменить задачу':'Новая задача';
  $('#title').value=d?.title??'';$('#category').value=d?.category??c??group??'personal';
  $('#priority').value=d?.priority??'green';$('#due').value=d?.due?local(d.due):'';$('#repeat').value=d?.repeat??'none';
  const rule=ruleFor(d);
@@ -279,12 +279,12 @@ form.onsubmit=async e=>{
   if(formMode!=='move'&&task.repeat!=='none'){task.rule=readRule();delete task.due;}
   if(formMode==='delegateEdit'){
    await call({action:'delegateEdit',...delegateRef(editing),task});
-   editor.close();void refreshDelegation();notice('Поручение изменено.');
+   editor.close();void refreshDelegation();notice('Просьба изменена.');
    return;
   }
   if(formMode==='delegate'){
    const r=await call({action:'delegateCreate',assignee:Number($('#delegateRecipient').value),nonce,task});
-   editor.close();void refreshDelegation();notice(r.notified?'Поручение назначено. Telegram принял уведомление.':'Поручение сохранено. Доставка уведомления не подтверждена.');
+   editor.close();void refreshDelegation();notice(r.notified?'Просьба отправлена. Telegram принял уведомление.':'Просьба сохранена. Доставка уведомления не подтверждена.');
    return;
   }
   if(formMode!=='move')taskFields(task,state.categories??cats,state.now,formMode==='task'?editing:null);
@@ -313,14 +313,14 @@ function renderDelegation(){
  if(!state.canDelegate){
   const mine=(state.items??[]).filter(t=>t.delegated===true);
   const activeItems=sortCategory(mine.filter(t=>!t.done)), completed=mine.filter(t=>t.done).sort((a,b)=>b.completed-a.completed);
-  list(null,activeItems,'Открытых поручений пока нет.');
+  list(null,activeItems,'Открытых просьб пока нет.');
   if(completed.length)list('Выполнено',completed,'');
   return;
  }
  if(delegation?.error){root.append(mk('p','error',delegation.error),btn('Повторить',refreshDelegation,'minor'));return;}
- if(!delegation){root.append(mk('p','empty','Загружаю поручения…'));return;}
+ if(!delegation){root.append(mk('p','empty','Загружаю просьбы…'));return;}
  if(!delegation.people.length){root.append(mk('p','empty','Подключённые исполнители пока не настроены.'));return;}
- if(!delegation.items.length){root.append(mk('p','empty','Поручений пока нет. Нажмите «Новое поручение», чтобы назначить первое.'));return;}
+ if(!delegation.items.length){root.append(mk('p','empty','Просьб пока нет. Нажмите «Новая просьба», чтобы отправить первую.'));return;}
  const rows=[...delegation.items].sort((a,b)=>Number(a.done)-Number(b.done)||a.due-b.due);
  for(const item of rows){
   const row=mk('div','row delegated-card'), body=mk('div','task');
@@ -329,11 +329,11 @@ function renderDelegation(){
   const actions=mk('div','delegate-actions');
   if(!item.done){
    const edit=btn('Изменить',()=>openForm(item,null,'delegateEdit'),'minor');
-   edit.setAttribute('aria-label','Изменить поручение: '+item.title);
+   edit.setAttribute('aria-label','Изменить просьбу: '+item.title);
    actions.append(edit);
   }
   const del=btn('Удалить',()=>askDelete(item,true),'minor');
-  del.setAttribute('aria-label','Удалить поручение: '+item.title);
+  del.setAttribute('aria-label','Удалить просьбу: '+item.title);
   actions.append(del);row.append(body,actions);root.append(row);
  }
 }
