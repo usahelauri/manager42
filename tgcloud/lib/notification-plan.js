@@ -1,7 +1,15 @@
-import {local,parseLocal,quiet,reminder,offsets} from './core.js';
+import {local,parseLocal,quiet,reminder,offsets,overdueSlot} from './core.js';
 export const minuteMs=60000;
 const hour=60*minuteMs,dayMs=24*hour;
 export const deliveredKey=(state,key)=>Object.hasOwn(state.delivered??{},key);
+export function reminderHandled(state,event){
+ if(deliveredKey(state,event.id)||state.notificationJobs?.[event.id])return true;
+ if(!event.late)return false;
+ // During rollout, a task already sent under the old hourly cadence counts for that day.
+ const day=local(event.slot).slice(0,10),prefix=event.id.split('late-day:')[0]+'late:';
+ return Object.entries(state.delivered??{}).some(([key,at])=>key.startsWith(prefix)&&Number.isFinite(at)&&local(at).slice(0,10)===day)
+  ||Object.entries(state.notificationJobs??{}).some(([key,job])=>key.startsWith(prefix)&&job.sending&&Number.isFinite(job.nextAt)&&local(job.nextAt).slice(0,10)===day);
+}
 
 // The same time-window function as the dispatcher validates every prospective alarm.
 export function digestSlot(actor,day,kind){
@@ -17,7 +25,7 @@ export function nextNotificationAt(state,now,actor=0){
  const candidate=(t,at)=>{
   if(at<now)return;
   const ev=reminder(t,at);
-  if(ev&&!deliveredKey(state,ev.id)&&!jobs[ev.id])schedule(at);
+  if(ev&&!reminderHandled(state,ev))schedule(at);
  };
  const day=local(now).slice(0,10);
  for(const kind of ['morning','evening']){
@@ -36,18 +44,19 @@ export function nextNotificationAt(state,now,actor=0){
   }
   if(t.done)continue;
   const current=reminder(t,now);
-  if(current&&!deliveredKey(state,current.id)&&!jobs[current.id])schedule(now);
+  if(current&&!reminderHandled(state,current))schedule(now);
   const dueMinute=Math.floor(t.due/minuteMs)*minuteMs;
   for(const [lead] of offsets)candidate(t,dueMinute-lead*minuteMs);
-  // At most one quiet period (eight hours) can suppress consecutive hourly slots.
-  const late=Math.max(0,Math.ceil((now-dueMinute)/hour));
-  for(let i=0;i<=10;i++)candidate(t,dueMinute+(late+i)*hour);
+  const firstSlot=overdueSlot(t,t.due);
+  const slot=Math.max(firstSlot,overdueSlot(t,now));
+  candidate(t,slot);
+  candidate(t,slot+dayMs);
  }
  return Number.isFinite(next)?next:null;
 }
 export function reminderExpiry(task,event,now){
  const due=Math.floor(task.due/minuteMs)*minuteMs;
- if(event.late)return due+(event.lateHour+1)*hour;
+ if(event.late)return Math.min(event.slot+hour,parseLocal(local(event.slot+dayMs).slice(0,10)+'T00:00'));
  const start=due-event.lead*minuteMs;
  return Math.max(now+1000,Math.min(due,start+10*minuteMs));
 }

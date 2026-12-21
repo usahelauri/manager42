@@ -127,6 +127,9 @@ test('private scheduled reminders escalate by priority and rotate after the dead
   Date.now=()=>due+3600000;
   let before=sent.length;
   await tick({});
+  assert.equal(sent.length,before);
+  Date.now=()=>due+24*3600000;
+  await tick({});
   assert.equal(sent.length-before,2);
   assert.ok(sent.slice(before).every(m=>!m.text.includes(bold(items[0].title.toUpperCase()))));
   for(const t of items.slice(1)){

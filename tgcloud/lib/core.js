@@ -438,18 +438,23 @@ export const newTask=(f,id,now)=>{
  const due=f.rule&&f.due<=now?scheduledDue(f.repeat,f.rule,now):f.due;
  return {...f,due,id,created:now,occ:1,rev:1,done:false,anchorDay:f.rule?.monthDay??(due?+local(due).slice(8,10):null)};
 };
+// Keep the deadline-time reminder; overnight deadlines start after the morning digest.
+export function overdueSlot(t,now){
+ const today=local(now).slice(0,10),due=local(t.due);
+ const time=quiet(t.due)?'09:15':due.slice(11);
+ return parseLocal(today+'T'+time);
+}
 export function reminder(t,now) {
  if(t.done||t.due===null||quiet(now))return null;
  const n=Math.floor(now/min);
  const d=Math.floor(t.due/min);
  const key=t.id+':'+t.occ+':';
  if(d<=n){
-   const hour=Math.floor((n-d)/60);
-   if(d<Math.floor(t.created/min)&&hour===0)return null;
-   // During quiet hours no events are sent; at 09:00 the digest already reports them.
-   if(local(now).slice(11)==='09:00'&&local(t.due).slice(11)!=='09:00') return null;
-   if(local((d+hour*60)*min).slice(11)==='09:00'&&hour>0)return null;
-   return quiet((d+hour*60)*min)?null:{id:key+'late:'+hour,late:true,lateHour:hour};
+   const slot=overdueSlot(t,now);
+   if(now<slot||now>=slot+60*min||slot<Math.floor(t.created/min)*min)return null;
+   const day=local(now).slice(0,10),firstDay=local(t.due).slice(0,10);
+   const lateHour=Math.floor((slot-d*min)/(60*min));
+   return {id:key+'late-day:'+day,late:true,lateHour:day===firstDay?0:Math.max(1,lateHour),slot};
  }
  const dueDay=t.repeat==='daily'?local(t.due).slice(0,10):null;
  if(dueDay&&local(now).slice(0,10)!==dueDay)return null;

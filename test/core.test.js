@@ -26,14 +26,18 @@ test('all seven alerts, no alerts after completion, stale buttons ignored',()=>{
  assert.equal(complete(t,1,t.due),true);
  assert.equal(reminder(t,t.due+3600000),null);
 });
-test('quiet hours and overdue hourly without changing category or importance',()=>{
+test('one overdue slot per Moscow day without changing category or importance',()=>{
  const t=make({due:'2026-12-15T00:15'});
  assert.equal(quiet(time('2026-12-15T01:00')),true);
  assert.equal(quiet(time('2026-12-15T09:00')),false);
- assert.equal(reminder(t,time('2026-12-15T00:15'))?.id,'7:1:late:0');
+ assert.equal(reminder(t,time('2026-12-15T00:15'))?.id,'7:1:late-day:2026-12-15');
  assert.equal(reminder(t,time('2026-12-15T01:15')),null);
  assert.equal(reminder(t,time('2026-12-15T09:00')),null);
- assert.equal(reminder(t,time('2026-12-15T09:15'))?.id,'7:1:late:9');
+ assert.equal(reminder(t,time('2026-12-15T09:15')),null);
+ assert.equal(reminder(t,time('2026-12-16T00:15'))?.id,'7:1:late-day:2026-12-16');
+ const overnight=make({due:'2026-12-15T04:30'});
+ assert.equal(reminder(overnight,time('2026-12-15T09:00')),null);
+ assert.equal(reminder(overnight,time('2026-12-15T09:15'))?.id,'7:1:late-day:2026-12-15');
  assert.equal(t.category,'market');assert.equal(t.priority,'red');
 });
 test('recurrence rolls exactly one occurrence; monthly day remains anchored',()=>{
@@ -147,7 +151,7 @@ test('spoken category aliases and detached labels are routed without leaking int
  assert.throws(()=>infer('Категория Шотский, завтра в 18:00',now),/что нужно сделать/);
  assert.throws(()=>infer('Личные, обновить прайс, категория Шотский',now),/одну категорию/);
 });
-test('daily reminders only before the deadline on its Moscow day; overdue and other repeats are unchanged',()=>{
+test('daily tasks retain their before-deadline behavior on the Moscow day and use daily overdue slots',()=>{
  const t=make({repeat:'daily'});
  for(const days of [7,3,2,1])assert.equal(reminder(t,t.due-days*24*60*60000),null);
  for(const lead of [360,60,15])assert.equal(reminder(t,t.due-lead*60000)?.lead,lead);

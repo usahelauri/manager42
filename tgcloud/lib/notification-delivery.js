@@ -15,6 +15,8 @@ export function reserveNotification(state,key,now,make,metadata={}){
  const jobs=state.notificationJobs??={},previous=jobs[key];
  if(previous){
   if(!refMatches(state,previous.ref)){delete jobs[key];return null;}
+  if(/:late:\d+$/u.test(key)&&!previous.sending){delete jobs[key];return null;}
+  if(key.includes(':late-day:')&&!previous.sending&&key.split(':late-day:').at(-1)!==local(now).slice(0,10)){delete jobs[key];return null;}
   if(previous.nextAt>now)return null;
   if(previous.sending||previous.expiresAt<=now){
    delete jobs[key];(state.delivered??={})[key]=now;
