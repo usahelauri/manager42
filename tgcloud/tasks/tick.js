@@ -6,7 +6,7 @@ import { mutate, read } from '../lib/storage.js';
 import { local, quiet, reminder, userCategories, categoryGoals, goalProgress, goalValue } from '../lib/core.js';
 import { kb, appButton, digest, reminderKeyboard, missedMoveLine, bold, compose, reminderText, italic, phraseMood } from '../lib/messages.js';
 import { reminderSticker } from '../lib/sticker-choices.js';
-import {reminderExpiry,digestSlot} from '../lib/notification-plan.js';
+import {reminderExpiry,digestSlot,reminderHandled} from '../lib/notification-plan.js';
 import {reserveNotification,settleNotification,deliveryFailure,yesterdayDeliveryIssues} from '../lib/notification-delivery.js';
 import { reminderLine } from '../lib/reminder-voice.js';
 // These are announcements, not deployment versions. Only add genuinely new
@@ -117,12 +117,12 @@ export async function tickUser(input,user,now,people,sendSticker,sendReminderMes
  if(input?.daily)return;
  await delegationUpdates(user,now,people,sendSticker,get,change);
  let count=0;
- const queue=d.items.map(x=>[x,reminder(x,now)]).filter(([,e])=>e&&!d.delivered[e.id]&&!d.notificationJobs?.[e.id]).sort(([x,xe],[y,ye])=>Number(ye.late)-Number(xe.late)||x.due-y.due);
+ const queue=d.items.map(x=>[x,reminder(x,now)]).filter(([,e])=>e&&!reminderHandled(d,e)).sort(([x,xe],[y,ye])=>Number(ye.late)-Number(xe.late)||x.due-y.due);
  for(const [item,ev] of queue){
   if(count++>=6)break;
   await once(user,ev.id,now,live=>{
    const t=live.items.find(x=>x.id===item.id);
-   if(!t||reminder(t,now)?.id!==ev.id)return null;
+   if(!t||reminder(t,now)?.id!==ev.id||reminderHandled(live,ev))return null;
    const voice=user===OWNER?(t.lastMissedDue!=null&&!ev.late?missedMoveLine(t)+' '+reminderLine(t,ev):reminderLine(t,ev)):ev.late?'Задача ещё открыта. Отметьте её, когда закончите.':'Проверьте, всё ли идёт по плану.';
    const text=reminderText(t,userCategories(live,user===OWNER),voice,ev);
    return {text,reply_markup:reminderKeyboard(t,now),sticker:reminderSticker(ev),mood:phraseMood(t,ev)};
