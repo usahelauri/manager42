@@ -34,8 +34,8 @@ export async function tasksForVerifiedAccount(input,user){
      const idx=d.items.findIndex(t=>t.delegated===true&&t.id===input.id);
      const item=d.items[idx];
      if(!item||item.occ!==input.occ||item.rev!==input.rev||item.done!==input.done)
-      throw new InputError('Поручение изменилось. Обновите список и откройте его заново.');
-     if(item.done)throw new InputError('Поручение уже выполнено.');
+      throw new InputError('Просьба изменилась. Обновите список и откройте её заново.');
+     if(item.done)throw new InputError('Просьба уже выполнена.');
      if(input.action==='delegateDelete'){
       d.items.splice(idx,1);
       return {deleted:true};
@@ -60,7 +60,7 @@ export async function tasksForVerifiedAccount(input,user){
    let notified=false;
    if(result.created&&result.canNotify){
     const button=appButton();
-    try{await api.sendMessage({chat_id:person.id,parse_mode:'HTML',text:bold('Новое поручение')+'\n\n'+bold(f.title)+'\nСрок: '+when(f.due),...(button?{reply_markup:kb([button])}:{})});notified=true;}
+    try{await api.sendMessage({chat_id:person.id,parse_mode:'HTML',text:bold('Михаил составил вам просьбу')+'\n\n'+bold(f.title)+'\nСрок: '+when(f.due),...(button?{reply_markup:kb([button])}:{})});notified=true;}
     catch(e){console.error('Delegation notification failed',e?.error_code??'transport');}
    }
    return {saved:true,notified,duplicate:!result.created};
@@ -74,7 +74,7 @@ export async function tasksForVerifiedAccount(input,user){
   if(changePreference(d,input,legacy))return {...profileState(d,now,legacy),canDelegate:legacy};
   const id=typeof input.id==='string'?input.id:null;
   const item=d.items.find(t=>t.id===id);
-  if(item?.delegated&&['edit','reschedule','deleteCompleted'].includes(input.action))throw new InputError('Срок поручения назначает владелец.');
+  if(item?.delegated&&['edit','reschedule','deleteCompleted'].includes(input.action))throw new InputError('Срок просьбы задаёт владелец.');
   const f=['create','edit','saveDraft'].includes(input?.action)?taskFields(input.task,userCategories(d,legacy),now,input.action==='edit'?item:null):null;
   if(input.action==='saveDraft'){
    const draft=pendingDraft(d,id,now);

@@ -25,7 +25,7 @@ const taskDetails=(f,categories=cats)=>{
  const cadence=rule?[repeats[f.repeat],f.repeat==='weekly'?weekdayNames[rule.weekday]:f.repeat==='monthly'?rule.monthDay+'-е число':null,'до '+rule.time].filter(Boolean).join(' · '):null;
  return ['Категория: '+(categories[f.category]??'Личное'),'Важность: '+levels[f.priority],(rule?'Ближайший срок: ':'Срок: ')+when(f.due),...(cadence?['Повтор: '+cadence]:[])].join('\n');
 };
-export const taskText=(f,categories)=> (f.delegated?'Поручение: ':'Задача: ')+f.title+'\n'+taskDetails(f,categories);
+export const taskText=(f,categories)=> (f.delegated?'Просьба: ':'Задача: ')+f.title+'\n'+taskDetails(f,categories);
 const priorityEmoji={green:'🟢',yellow:'🟡',red:'🔴'};
 const reminderTiming={
  10080:'📅 Осталась неделя',4320:'📅 Осталось 3 дня',2880:'📅 Осталось 2 дня',
@@ -42,7 +42,7 @@ export const reminderText=(f,categories,voice,ev)=>{
   if(/^(?:Ближайший )?срок:/iu.test(line))return '📅 '+line;
   return line;
  });
- if(f.delegated)details.unshift('Поручение');
+ if(f.delegated)details.unshift('Просьба');
  return [bold('НАПОМИНАНИЕ · '+timing),bold(simple(f.title).toLocaleUpperCase('ru')),italic(details.join('\n')),italic(phraseFaces[phraseMood(f,ev)].emoji+' «'+voice+'»')].join('\n\n');
 };
 export const compose=(speech,details,after)=>[bold(speech),details&&italic(details),after&&bold(after)].filter(Boolean).join('\n\n\n');
@@ -59,7 +59,7 @@ export function digest(data,now,maxRows=12){
  const current=data.items.filter(t=>today(t,now)).sort(order);
  const missing=data.items.filter(t=>!t.done&&!t.due).sort((a,b)=>a.created-b.created);
  const section=(title,rows,withTime)=>{
-  const bullets=rows.slice(0,maxRows).map(t=>'• '+(withTime?local(t.due).slice(11)+' ':'')+(t.delegated?'Поручение: ':'')+short(simple(t.title),90));
+  const bullets=rows.slice(0,maxRows).map(t=>'• '+(withTime?local(t.due).slice(11)+' ':'')+(t.delegated?'Просьба: ':'')+short(simple(t.title),90));
   const tail=rows.length>maxRows?'Ещё '+(rows.length-maxRows)+' в мини-приложении.':null;
   return [bold(title+' · '+rows.length),bullets.length?italic(bullets.join('\n')):bold('Нет задач.'),tail&&bold(tail)].filter(Boolean).join('\n\n');
  };

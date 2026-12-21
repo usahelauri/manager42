@@ -49,7 +49,7 @@ export default {
    if(!['GET','HEAD'].includes(req.method))return error('Метод не поддерживается.',405);
    return new Response(null,{status:302,headers:{Location:appLink(),'Cache-Control':'no-store','Referrer-Policy':'no-referrer'}});
   }
-  if(path==='/health')return json({service:'oleg',release:'overdue-daily-v66',voiceConfigured:Boolean(env.AI),configured:Boolean(OWNER&&env.OLEG_BOT_TOKEN&&env.OLEG_WEBHOOK_SECRET),
+  if(path==='/health')return json({service:'oleg',release:'requests-wording-v67',voiceConfigured:Boolean(env.AI),configured:Boolean(OWNER&&env.OLEG_BOT_TOKEN&&env.OLEG_WEBHOOK_SECRET),
    notificationScheduler:await notificationClockReady().catch(()=>false)?'alarms':'transition'});
 
   if(path==='/api/reading-import'||path==='/api/reading-pdf-import'){

@@ -69,7 +69,7 @@ async function delegationUpdates(user,now,people,sendSticker,get,change){
   if(!claim)return;
   try{
    const button=appButton();
-   const receipt=await api.sendMessage({chat_id:OWNER,parse_mode:'HTML',text:compose(status==='done'?'Поручение выполнено':'Поручение · Просрочка',person.name+' · '+t.title),...(button?{reply_markup:kb([button])}:{})});
+   const receipt=await api.sendMessage({chat_id:OWNER,parse_mode:'HTML',text:compose(status==='done'?'Просьба выполнена':'Просьба · Просрочка',person.name+' · '+t.title),...(button?{reply_markup:kb([button])}:{})});
    if(receipt?.message_id&&sendSticker)await sendSticker({user:OWNER,key:status==='done'?'praise':'overdue',messageId:receipt.message_id});
   }catch(e){
    const delivery=deliveryFailure(e,Date.now());
