@@ -3,7 +3,7 @@ import { hasAccess } from '../lib/access.js';
 import { OWNER } from '../lib/config.js';
 import { delegationDirectory } from '../lib/directory.js';
 import { read, mutate } from '../lib/storage.js';
-import { InputError, taskFields, newTask, finishTask, removeCompleted, updateTask, pendingDraft, profileState, changePreference, userCategories } from '../lib/core.js';
+import { InputError, taskFields, newTask, finishTask, removeCompleted, removeTaskBatch, updateTask, pendingDraft, profileState, changePreference, userCategories } from '../lib/core.js';
 
 import { appButton, bold, kb, when } from '../lib/messages.js';
 
@@ -99,6 +99,8 @@ export async function tasksForVerifiedAccount(input,user){
    throw new InputError('Откройте задачу и измените срок в карточке.');
   } else if(input.action==='done'){
    if(!finishTask(d.items,id,input.occ,now))throw new InputError('Эта отметка уже не актуальна.');
+  } else if(input.action==='deleteTaskBatch'){
+   removeTaskBatch(d.items,input.section,input.refs,now);
   } else if(input.action==='deleteCompleted'){
    if(!removeCompleted(d.items,id))throw new InputError('Можно удалить только завершённую задачу.');
   } else throw new InputError('Неизвестное действие.');

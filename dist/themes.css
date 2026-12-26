@@ -7,6 +7,7 @@ main{padding-top:27px}
 .row{border:1px solid var(--line);border-radius:14px;padding:10px 12px;margin:6px 0}
 .done-tag{color:var(--green);font-weight:700}
 .archive-delete{margin:0;padding:7px 10px}
+.bulk-delete{margin:0 0 8px;min-height:44px;color:var(--red);border-color:var(--red)}
 #deleteTaskName{overflow-wrap:anywhere}
 .delete-actions{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:8px}
 .delete-actions .primary{width:auto}

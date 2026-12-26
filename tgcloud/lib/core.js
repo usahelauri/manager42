@@ -421,6 +421,24 @@ export function removeCompleted(items,id){
 }
 export const finishedLate=t=>t.done&&(Number.isFinite(t.lastMissedDue)||(t.due!=null&&t.completed>t.due));
 export const isLate=(t,now)=>!t.done&&t.due!==null&&t.due<=now;
+export const taskSections=(items,now)=>({
+ done:items.filter(t=>t.done).sort((a,b)=>b.completed-a.completed),
+ late:items.filter(t=>isLate(t,now)).sort((a,b)=>a.due-b.due),
+});
+export const canRemoveInSection=(t,section,now)=>!t.delegated&&(section==='done'?t.done===true:section==='late'&&isLate(t,now));
+export function removeTaskBatch(items,section,refs,now){
+ if(!['done','late'].includes(section)||!Array.isArray(refs)||!refs.length)throw new InputError('Выберите задачи для удаления.');
+ const byId=new Map(items.map(t=>[t.id,t])), ids=new Set();
+ for(const ref of refs){
+  const t=byId.get(ref?.id);
+  if(!t||ids.has(t.id)||!canRemoveInSection(t,section,now)||t.occ!==ref.occ||t.rev!==ref.rev)
+   throw new InputError('Список изменился. Обновите его и подтвердите удаление заново.');
+  ids.add(t.id);
+ }
+ for(let i=items.length-1;i>=0;i--)if(ids.has(items[i].id))items.splice(i,1);
+ return ids.size;
+}
+
 export const quiet=(n)=>{const h=+local(n).slice(11,13);return h>=1&&h<9;};
 export function upcomingDays(items,now){
  const days=Array.from({length:3},(_,i)=>({date:local(now+i*day).slice(0,10),items:[]}));

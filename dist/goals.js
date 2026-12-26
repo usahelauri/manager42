@@ -1,4 +1,4 @@
-import {goalProgress,goalValue} from './core.js?v=33';
+import {goalProgress,goalValue} from './core.js?v=34';
 const el=(tag,text,cls)=>{const a=document.createElement(tag);if(text!=null)a.textContent=text;if(cls)a.className=cls;return a;};
 const button=(text,action,cls='minor')=>{const b=el('button',text,cls);b.type='button';b.onclick=action;return b;};
 let dialog;

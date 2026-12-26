@@ -163,3 +163,22 @@ test('daily tasks retain their before-deadline behavior on the Moscow day and us
  assert.equal(reminder(overnight,time('2026-12-15T00:00')),null);
  assert.equal(reminder(make({repeat:'daily',due:'2026-12-15T00:16'}),time('2026-12-15T00:01'))?.lead,15);
 });
+
+test('completed-late tasks are exclusively archived; bulk delete validates exact personal records',async()=>{
+ const {taskSections,removeTaskBatch}=await import('../tgcloud/lib/core.js');
+ const now=time('2026-12-15T17:00');
+ const late={...make(),id:'late'}, done={...make(),id:'done'}, future={...make({due:'2026-12-16T18:00'}),id:'future'}, noDate={...make({due:''}),id:'none'}, delegated={...make(),id:'delegate',delegated:true};
+ assert.equal(complete(done,1,now),true);
+ const items=[late,done,future,noDate,delegated];
+ const ref=({id,occ,rev})=>({id,occ,rev});
+ assert.deepEqual(taskSections(items,now).done.map(t=>t.id),['done']);
+ assert.deepEqual(taskSections(items,now).late.map(t=>t.id),['late','delegate']);
+ assert.throws(()=>removeTaskBatch(items,'late',[ref(late),ref(delegated)],now),InputError);
+ assert.throws(()=>removeTaskBatch(items,'done',[ref(late)],now),InputError);
+ assert.throws(()=>removeTaskBatch(items,'late',[{...ref(late),rev:9}],now),InputError);
+ assert.throws(()=>removeTaskBatch(items,'late',[ref(late),ref(late)],now),InputError);
+ assert.equal(items.length,5);
+ assert.equal(removeTaskBatch(items,'done',[ref(done)],now),1);
+ assert.equal(removeTaskBatch(items,'late',[ref(late)],now),1);
+ assert.deepEqual(items.map(t=>t.id),['future','none','delegate']);
+});

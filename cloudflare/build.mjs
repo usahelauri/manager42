@@ -41,8 +41,8 @@ const sdk='<script defer src="https://telegram.org/js/telegram-web-app.js"></scr
 if(!html.includes(sdk))throw Error('Telegram SDK not found');
 html=html.replace(sdk,`<link rel="preconnect" href="https://telegram.org">
 <link rel="stylesheet" href="./${cssName}">
-<link rel="modulepreload" href="./core.js?v=33">
-<link rel="modulepreload" href="./goals.js?v=33">
+<link rel="modulepreload" href="./core.js?v=34">
+<link rel="modulepreload" href="./goals.js?v=34">
 <script>(function(){
  const request=(initData,input)=>fetch('/api/tasks',{method:'POST',headers:{'Content-Type':'application/json'},cache:'no-store',body:JSON.stringify({initData,input})});
  const take=(${primeMiniApp.toString()})(window,initData=>request(initData,{action:'list'}));
