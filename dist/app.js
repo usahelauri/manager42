@@ -1,6 +1,6 @@
-import {goalCard} from './goals.js?v=33';
+import {goalCard} from './goals.js?v=34';
 import {openOwnerSpaces} from './calories.js?v=62';
-import {cats,themes,profileState,changePreference,userCategories,sortCategory,levels,repeats,local,taskFields,newTask,finishTask,removeCompleted,finishedLate,upcomingDays,isLate,laterTasks,updateTask,parseLocal,ruleFor,weekdayNames,scheduledDue} from './core.js?v=33';
+import {cats,themes,profileState,changePreference,userCategories,sortCategory,levels,repeats,local,taskFields,newTask,finishTask,removeCompleted,removeTaskBatch,taskSections,canRemoveInSection,finishedLate,upcomingDays,isLate,laterTasks,updateTask,parseLocal,ruleFor,weekdayNames,scheduledDue} from './core.js?v=34';
 const $=s=>document.querySelector(s), root=$('#content'), editor=$('#editor'), form=$('#form');
 const deleteDialog=$('#deleteDialog');
 const foldedDays=new Set();
@@ -41,6 +41,8 @@ function preview(input){
   updateTask(t,{due},now);
  }else if(input.action==='done'){
   if(!finishTask(list,input.id,input.occ,now))throw Error('Задача изменилась.');
+ }else if(input.action==='deleteTaskBatch'){
+  removeTaskBatch(list,input.section,input.refs,now);
  }else if(input.action==='deleteCompleted'){
   if(!removeCompleted(list,input.id))throw Error('Можно удалить только завершённую задачу.');
  }
@@ -53,7 +55,7 @@ function call(input){
 }
 function message(s,cls='empty'){root.replaceChildren(mk('p',cls,s));}
 function card(d,dayGroup=false){
- const late=isLate(d,state.now)||finishedLate(d);
+ const late=isLate(d,state.now), closedLate=finishedLate(d);
  const x=mk('div','row'+(late?' openlate':'')+(d.delegated?' delegated-card':'')), b=d.done||d.delegated?mk('div','task'):btn('',()=>openForm(d),'task');
  b.append(mk('strong',null,d.title));
  const info=mk('div','meta');
@@ -65,7 +67,7 @@ function card(d,dayGroup=false){
  if(d.repeat!=='none')info.append(mk('span',null,repeats[d.repeat]));
  if(late)info.append(mk('span','late','🚨 Просрочка'));
  if(d.lastMissedDue!=null)info.append(mk('span','late moved-note','Перенесена после дедлайна'));
- if(d.done)info.append(mk('span','done-tag','Выполнено'));
+ if(d.done)info.append(mk('span','done-tag',closedLate?'Выполнено с опозданием':'Выполнено'));
  b.append(info);x.append(b);
  if(!d.done){const c=btn('✓',()=>mark(d,c),'check');c.setAttribute('aria-label','Выполнено: '+d.title);x.append(c);}
  else if(!d.delegated){const del=btn('Удалить',()=>askDelete(d),'archive-delete minor');del.setAttribute('aria-label','Удалить: '+d.title);x.append(del);}
@@ -122,9 +124,8 @@ function render(){
  const run=all.filter(d=>!d.done).sort((a,b)=>score[a.priority]-score[b.priority]||(a.due??Infinity)-(b.due??Infinity)||a.created-b.created);
  const near=upcomingDays(run,state.now);
  const missing=run.filter(d=>!d.due);
- const overdue=all.filter(d=>isLate(d,state.now)||finishedLate(d)).sort((a,b)=>a.due-b.due);
- const done=all.filter(d=>d.done&&!finishedLate(d)).sort((a,b)=>b.completed-a.completed);
- $('#subtitle').textContent={today:'Сегодня, завтра и послезавтра.',categories:'Откройте нужное направление.',done:'Задачи без просрочки. Останутся здесь, пока вы их не удалите.',late:'Все категории вместе, в том числе задачи, закрытые с опозданием.',delegation:state.canDelegate?'Здесь только открытые просьбы.':'Просьбы к вам.'}[active];
+ const {done,late:overdue}=taskSections(all,state.now);
+ $('#subtitle').textContent={today:'Сегодня, завтра и послезавтра.',categories:'Откройте нужное направление.',done:'Все выполненные задачи, в том числе закрытые с опозданием.',late:'Только открытые задачи, срок которых прошёл.',delegation:state.canDelegate?'Здесь только открытые просьбы.':'Просьбы к вам.'}[active];
  for(const b of document.querySelectorAll('#nav button'))b.setAttribute('aria-pressed',String(b.dataset.view===active));
  root.replaceChildren();
  if(delegating){renderDelegation();return;}
@@ -142,11 +143,12 @@ function render(){
  }
 
  if(active==='done'){
+  bulkButton('done',done);
   const personal=done.filter(d=>d.category!=='shots'), shots=done.filter(d=>d.category==='shots');
   list('Выполнено',personal,'Пока нет выполненных задач.');
   if(shots.length)list((state.categories??cats).shots,shots,'');
  }
- if(active==='late')list(null,overdue,'Нет просроченных задач.');
+ if(active==='late'){bulkButton('late',overdue);list(null,overdue,'Нет просроченных задач.');}
  if(active==='categories'){
   const catsEl=mk('div','cats');
   for(const [id,caption] of Object.entries(state.categories??cats)){
@@ -189,6 +191,24 @@ async function mark(d,b){
  catch(e){b.disabled=false;const p=mk('p','error',e.message);b.parentElement.after(p);}
  finally{loading=false;}
 }
+function bulkButton(section,items){
+ const eligible=items.filter(t=>canRemoveInSection(t,section,state.now));
+ if(!eligible.length)return;
+ const label=section==='done'?'Удалить все выполненные':'Удалить все просроченные';
+ const b=btn(label+' ('+eligible.length+')',()=>askBulkDelete(section,eligible),'minor bulk-delete');
+ root.append(b);
+ if(eligible.length!==items.length)root.append(mk('p','meta','Просьбы других участников не удаляются этой кнопкой.'));
+}
+function askBulkDelete(section,items){
+ if(deleteDialog.open||loading)return;
+ deleting={section,refs:items.map(({id,occ,rev})=>({id,occ,rev}))};
+ $('#deleteTitle').textContent=section==='done'?'Удалить все выполненные?':'Удалить все просроченные?';
+ $('#deleteTaskName').textContent='Количество задач: '+items.length;
+ $('#deleteTaskNote').hidden=false;
+ $('#deleteTaskNote').textContent='Удаление необратимо. '+(section==='late'?'Напоминания прекратятся. Повторяющиеся задачи из этого списка также будут удалены вместе с расписанием.':'Открытые задачи и будущие повторы останутся.');
+ $('#deleteError').textContent='';
+ deleteDialog.showModal();
+}
 function askDelete(t,delegated=false){
  if(deleteDialog.open||loading)return;
  deleting={...t,delegated};
@@ -213,7 +233,7 @@ $('#deleteTask').onclick=async()=>{
    notice('Просьба удалена.');
    return;
   }
-  state=await call({action:'deleteCompleted',id:deleting.id});
+  state=await call(deleting.section?{action:'deleteTaskBatch',section:deleting.section,refs:deleting.refs}:{action:'deleteCompleted',id:deleting.id});
   deleteDialog.close();
   render();
  }catch(e){$('#deleteError').textContent=e.message;}
@@ -384,7 +404,7 @@ $('#theme').onchange=async e=>{
 };
 const slides=[
  {title:'Привет, я Олег',paragraphs:['Помогаю структурировать время: разбиваю дела по категориям и показываю, чем заняться сегодня.','О сроках напоминаю в Telegram.', 'Церемониться с вами не буду. К вашим задачам отношусь так, будто от них зависят наши жизни. Того же требую и от вас.', 'Выберите тему: «Светлая», «Тёмная» или «Аркада». Можно оставить светлую.']},
- {title:'Что в разделе «Ближайшие»',paragraphs:['Здесь задачи на сегодня, завтра и послезавтра. Нажмите на любую, чтобы изменить срок. Задачи без даты остаются в блоке «Назначить дедлайн».','В «Готово» хранятся задачи, закрытые вовремя. В «Просрочено» видны все задачи, срок которых прошёл, даже если вы закрыли их позже.']},
+ {title:'Что в разделе «Ближайшие»',paragraphs:['Здесь задачи на сегодня, завтра и послезавтра. Нажмите на любую, чтобы изменить срок. Задачи без даты остаются в блоке «Назначить дедлайн».','В «Готово» хранятся все выполненные задачи. В «Просрочено» видны только открытые задачи, срок которых прошёл. В обоих разделах личные задачи можно удалить списком после подтверждения.']},
  {title:'Разложите дела по категориям',paragraphs:['Категории идут списком. Нажмите на строку, чтобы увидеть дела и сколько из них ещё открыто. Для начала подойдут «Личное», «Работа» и «Досуг».','Категорию можно добавить или переименовать прямо здесь. При переименовании её задачи останутся на месте.']},
  {title:'Как добавить и закрыть задачу',paragraphs:['Нажмите «Новая задача». Впишите дело, выберите категорию и важность, добавьте дедлайн, если он известен.','Можно написать задачу боту в личку: он покажет, что понял, а вы подтвердите. Когда закончите, нажмите «Выполнено» в приложении или в сообщении от бота.']},
  {title:'Цвета и просрочка',levels:[

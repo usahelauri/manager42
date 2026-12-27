@@ -608,3 +608,30 @@ test('the owner can send exactly one marked test reminder without creating or ch
  await click('test-reminder-done');
  assert.equal((await app({action:'list'},ctx)).items.length,0);
 });
+
+test('bulk deletion removes confirmed personal items only, retains recurring future and stops overdue reminders',async()=>{
+ reset();
+ const old=Date.now;
+ try{
+  Date.now=()=>parseLocal('2026-12-08T12:00');
+  const create=(nonce,title,due,repeat='none')=>app({action:'create',nonce,task:{title,category:'personal',priority:'green',repeat,due}},ctx);
+  const a=(await create('batch-repeat-01','Повтор','2026-12-08T14:00','weekly')).items[0];
+  const b=(await create('batch-overdue-02','Просрочка','2026-12-08T14:00')).items[1];
+  const c=(await create('batch-future-03','Будущая','2026-12-10T14:00')).items[2];
+  Date.now=()=>parseLocal('2026-12-08T15:00');
+  let d=await app({action:'done',id:a.id,occ:a.occ},ctx);
+  const archived=d.items.find(t=>t.done);
+  const ref=({id,occ,rev})=>({id,occ,rev});
+  await assert.rejects(app({action:'deleteTaskBatch',section:'done',refs:[ref(archived),ref(b)]},ctx),/изменился/);
+  await assert.rejects(app({action:'deleteTaskBatch',section:'late',refs:[ref(b)]},{initData:{user:{id:99}}}),/Доступ/);
+  d=await app({action:'deleteTaskBatch',section:'done',refs:[ref(archived)]},ctx);
+  assert.equal(d.items.some(t=>t.done),false);
+  assert.ok(d.items.some(t=>t.id===a.id&&!t.done));
+  await assert.rejects(app({action:'deleteTaskBatch',section:'late',refs:[ref(b),ref(c)]},ctx),/изменился/);
+  d=await app({action:'deleteTaskBatch',section:'late',refs:[ref(b)]},ctx);
+  assert.deepEqual(d.items.map(t=>t.id).sort(),[a.id,c.id].sort());
+  Date.now=()=>parseLocal('2026-12-09T14:00');
+  await tick({});
+  assert.ok(!sent.some(m=>m.text.includes('ПРОСРОЧКА')&&m.text.includes('ПРОСРОЧКА'.toUpperCase())&&m.reply_markup?.inline_keyboard?.flat().some(but=>but.callback_data==='done:'+b.id+':'+b.occ)));
+ }finally{Date.now=old;}
+});
